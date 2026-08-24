@@ -42,6 +42,22 @@ misalignment that looks like a layout bug and is really a stale style. A `useLay
 no dependency array re-applies it from the live `scrollLeft` after every render: two DOM
 operations, and the two can no longer disagree.
 
+### The header's scrollbar gutter is reserved by hand
+
+The header and the body are two separate scroll boxes sharing one column template, so they only line
+up while they are the same width. The body always shows a vertical scrollbar (`overflow-y: scroll`),
+which costs it the scrollbar's width; the header has to lose exactly the same width or every `fr`
+column drifts, each one further out than the last.
+
+`scrollbar-gutter: stable` is the property for that and it was what the header used. Safari ignores it
+on an `overflow: hidden` box, and Safari is the engine the macOS build runs on — so the bug showed up
+only in the packaged app, and only on tables narrow enough for the `fr` tracks to stretch. A table
+wide enough to scroll horizontally pins every column to its `min` and hides the whole thing.
+
+So the header reserves `--scrollbar-size` as padding instead. The app draws its own scrollbars, so
+that width is a number it already decides rather than one the platform hands it, and the same token
+feeds `::-webkit-scrollbar`.
+
 ### The row actions cell is the last grid column, not an overlay
 
 `DataGrid` appends a fixed track to the template and renders a `sticky right-0` cell

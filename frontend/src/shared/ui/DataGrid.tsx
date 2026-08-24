@@ -286,7 +286,14 @@ export function DataGrid<T>({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-base">
-      <div className="flex shrink-0 overflow-hidden border-b border-line bg-surface [scrollbar-gutter:stable]">
+      {/* The gutter is reserved by hand, not with `scrollbar-gutter`: Safari — which
+          is the engine the macOS build runs on — ignores that property on an
+          `overflow: hidden` box, leaving the header ten pixels wider than the body
+          and every `fr` column drifting further out of line than the last. */}
+      <div
+        style={{ paddingRight: 'var(--scrollbar-size)' }}
+        className="flex shrink-0 overflow-hidden border-b border-line bg-surface"
+      >
         {picks && (
           <div
             style={{ width: checkWidth }}
