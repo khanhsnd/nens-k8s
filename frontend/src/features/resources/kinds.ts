@@ -1,6 +1,7 @@
 import { CONFIGMAP_COLUMNS } from './configmap.columns'
 import { CRD_COLUMNS } from './crd.columns'
 import { DEPLOYMENT_COLUMNS } from './deployment.columns'
+import { INGRESS_COLUMNS } from './ingress.columns'
 import { NODE_COLUMNS } from './node.columns'
 import { POD_COLUMNS } from './pod.columns'
 import { SERVICE_COLUMNS } from './service.columns'
@@ -96,7 +97,11 @@ export const KINDS: Record<string, KindSpec> = {
 
   services: { gvr: core('services'), namespaced: true, columns: SERVICE_COLUMNS, forward: true },
   endpoints: { gvr: core('endpoints'), namespaced: true },
-  ingresses: { gvr: at('networking.k8s.io', 'v1', 'ingresses'), namespaced: true },
+  ingresses: {
+    gvr: at('networking.k8s.io', 'v1', 'ingresses'),
+    namespaced: true,
+    columns: INGRESS_COLUMNS,
+  },
   ingressclasses: { gvr: at('networking.k8s.io', 'v1', 'ingressclasses'), namespaced: false },
   networkpolicies: { gvr: at('networking.k8s.io', 'v1', 'networkpolicies'), namespaced: true },
 

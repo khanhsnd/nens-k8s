@@ -77,6 +77,20 @@ Since discovery landed, that entry declares the *fallback* version and scope and
 `columns` entirely — `features/resources/catalog.ts` overlays what the cluster serves and
 falls back to generic columns. See [discovery.md](discovery.md).
 
+### A cell may act, and an Ingress URL is the case that earned it
+
+Columns render text; the Ingress `urls` column is the first that renders a control. The reason is that
+the information is not the point — reaching it is. An Ingress with no URL column forces the reader
+into the drawer's YAML to find the hostname it answers on, and then out to a browser by hand.
+
+The scheme comes from matching the rule's host against `spec.tls`, wildcards included, rather than
+from guessing `https`. A rule with no host matches anything pointed at the controller and can only be
+reported by its path, so it renders as text with nothing to click.
+
+The press has to `stopPropagation`: the row's own click opens the drawer, which is not what pressing a
+link means. Opening goes through the runtime's `BrowserOpenURL`, falling back to a new tab when the
+bridge is absent, the same degradation every store makes.
+
 ### The namespace filter shows its selection outside the menu
 
 The trigger says "2 namespaces"; the chips beside it say *which* two, and each chip's × drops
