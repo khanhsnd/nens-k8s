@@ -3,26 +3,32 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
+  /* Every colour here is solved against the four panel backgrounds rather than
+     picked by eye — see decisions/theme.md for the ratios and the method. The two
+     greys are the exception: they are set by how long the stroke is, not by a
+     ratio, because `line` is the default border and lands on every panel edge in
+     the window. */
   --color-base: #eef1f6;
   --color-surface: #ffffff;
   --color-raised: #e7ecf3;
   --color-overlay: #ffffff;
-  --color-line: #dce1ea;
-  --color-line-strong: #c1cad7;
+  --color-line: #e6eaf1;
+  --color-line-strong: #d0d7e2;
 
   --color-text: #1b2028;
-  --color-muted: #4e5866;
-  /* Light needs a darker faint than it looks like it does: #848f9e reads at
-     ~3:1 on surface, which is under the 4.5:1 a label has to clear. */
-  --color-faint: #67717f;
+  --color-muted: #424a56;
+  /* Light needs a darker faint than it looks like it does: anything lighter than
+     this reads under the 4.5:1 a label has to clear, `raised` being the worst of
+     the four backgrounds it can land on. */
+  --color-faint: #5c6471;
 
-  --color-accent: #0b6bcb;
+  --color-accent: #0a60b7;
   --color-accent-dim: #dbe8fb;
 
-  --color-ok: #0f8a5f;
-  --color-warn: #a2680a;
-  --color-danger: #c62b3d;
-  --color-info: #4b57c9;
+  --color-ok: #0c6f4d;
+  --color-warn: #875708;
+  --color-danger: #b82839;
+  --color-info: #4854c8;
 
   --font-sans: 'Segoe UI Variable Text', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Cascadia Mono', 'JetBrains Mono', ui-monospace, monospace;
@@ -59,6 +65,34 @@
 
 :root {
   --app-font-size: 13px;
+  /* The app draws its own scrollbars, so their width is a known number rather
+     than a platform one — `DataGrid` reserves exactly this much beside its
+     header so the header cannot end up wider than the body it labels. */
+  --scrollbar-size: 10px;
+
+  /* The 16 terminal colours, for log lines that carry ANSI codes. They are a
+     palette of their own rather than the semantic one: a logger asks for "red"
+     meaning red, and both themes remap the two ends of the ramp — plain black
+     would vanish on the dark background and plain white on the light one. They
+     sit here and not in `@theme` because nothing spells them as a utility class:
+     the log reads them through `var()` in an inline style, and Tailwind drops a
+     theme variable it cannot see used. */
+  --color-ansi-black: #3d4450;
+  --color-ansi-red: #c62b3d;
+  --color-ansi-green: #0d7c55;
+  --color-ansi-yellow: #976109;
+  --color-ansi-blue: #0b6bcb;
+  --color-ansi-magenta: #7f4cde;
+  --color-ansi-cyan: #0e7490;
+  --color-ansi-white: #656d77;
+  --color-ansi-black-bright: #57606a;
+  --color-ansi-red-bright: #d32035;
+  --color-ansi-green-bright: #127b55;
+  --color-ansi-yellow-bright: #95620a;
+  --color-ansi-blue-bright: #1b6dc1;
+  --color-ansi-magenta-bright: #8841ed;
+  --color-ansi-cyan-bright: #10768e;
+  --color-ansi-white-bright: #1b2028;
 }
 
 .dark {
@@ -66,20 +100,37 @@
   --color-surface: #0f1218;
   --color-raised: #151a21;
   --color-overlay: #1b212a;
-  --color-line: #222935;
-  --color-line-strong: #303a49;
+  --color-line: #1a202a;
+  --color-line-strong: #28303d;
 
   --color-text: #e6ebf2;
-  --color-muted: #8b97a8;
-  --color-faint: #5d6878;
+  --color-muted: #a9b2be;
+  --color-faint: #8590a0;
 
   --color-accent: #4da3ff;
-  --color-accent-dim: #16324f;
+  --color-accent-dim: #132a43;
 
   --color-ok: #3ddc97;
   --color-warn: #f5b544;
   --color-danger: #ff5f6d;
   --color-info: #7c8cff;
+
+  --color-ansi-black: #6f7c90;
+  --color-ansi-red: #ff5f6d;
+  --color-ansi-green: #3ddc97;
+  --color-ansi-yellow: #f5b544;
+  --color-ansi-blue: #4da3ff;
+  --color-ansi-magenta: #c792ea;
+  --color-ansi-cyan: #56d4dd;
+  --color-ansi-white: #c4ccd8;
+  --color-ansi-black-bright: #98a3b3;
+  --color-ansi-red-bright: #ff8a94;
+  --color-ansi-green-bright: #6ef0b8;
+  --color-ansi-yellow-bright: #ffd074;
+  --color-ansi-blue-bright: #85c1ff;
+  --color-ansi-magenta-bright: #ddb0f6;
+  --color-ansi-cyan-bright: #8ae8ee;
+  --color-ansi-white-bright: #f0f4fa;
 }
 
 @layer base {
@@ -106,8 +157,8 @@
   }
 
   ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: var(--scrollbar-size);
+    height: var(--scrollbar-size);
   }
 
   ::-webkit-scrollbar-thumb {

@@ -19,6 +19,7 @@ especially when the obvious alternative is wrong.
 | [terminal.md](terminal.md) | Exec sessions, xterm, the node shell |
 | [portforward.md](portforward.md) | The forward registry, its view and its persistence |
 | [helm.md](helm.md) | Releases, revisions, the values diff, rollback and uninstall |
+| [theme.md](theme.md) | The semantic palette and the contrast both themes are held to |
 | [settings.md](settings.md) | What is stored where, appearance, fonts, remembered state |
 | [logging.md](logging.md) | `nens.log`: what is written, where it rolls, what is never in it |
 | [packaging.md](packaging.md) | The version's one source, the installer, updates, signing |
