@@ -1,6 +1,15 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { useAppearance } from '@/features/settings/appearance.store'
+import type { AnsiSpan } from '@/shared/lib/ansi'
 import { cn } from '@/shared/lib/cn'
 import type { LogBuffer } from './log.buffer'
 import type { Span } from './log.search'
@@ -18,6 +27,8 @@ const GAP = 8 // gap-2 between the gutter and the message
 const DANGER = /\b(error|fatal|panic|exception|crash)\b/i
 const WARNING = /\b(warn|warning|deprecated|retry|retrying)\b/i
 
+// The fallback for a line that carries no colour of its own: most container logs
+// are plain text, and severity is the one thing worth reading off them.
 function tone(text: string): string | undefined {
   if (DANGER.test(text)) return 'text-danger'
   if (WARNING.test(text)) return 'text-warn'
@@ -73,22 +84,76 @@ function useMetrics(view: RefObject<HTMLDivElement | null>) {
 const printed = (line: LogLine) =>
   (line.label ? line.label.length + 1 : 0) + (line.time ? line.time.length + 1 : 0) + line.text.length
 
-function Highlighted({ text, spans }: { text: string; spans: Span[] }) {
-  if (spans.length === 0) return text
+function decoration({ color, background, bold, dim, italic, underline }: AnsiSpan): CSSProperties {
+  return {
+    color,
+    background,
+    fontWeight: bold ? 600 : undefined,
+    fontStyle: italic ? 'italic' : undefined,
+    textDecoration: underline ? 'underline' : undefined,
+    opacity: dim ? 0.65 : undefined,
+  }
+}
+
+/**
+ * Paints one line's ANSI colours and its search hits in a single pass. Both are
+ * ranges over the same text and either can straddle the other, so the line is
+ * cut at every boundary of both and each piece asks which range it falls in.
+ * Neither list overlaps itself, which is what lets the two cursors only move
+ * forwards.
+ */
+function Painted({ text, colors, marks }: { text: string; colors: AnsiSpan[]; marks: Span[] }) {
+  if (colors.length === 0 && marks.length === 0) return text
+
+  const cuts = new Set([0, text.length])
+  for (const { start, end } of colors) {
+    cuts.add(start)
+    cuts.add(end)
+  }
+  for (const [start, end] of marks) {
+    cuts.add(start)
+    cuts.add(end)
+  }
+  const points = [...cuts].sort((a, b) => a - b)
 
   const parts: ReactNode[] = []
-  let at = 0
+  let colour = 0
+  let mark = 0
 
-  for (const [start, end] of spans) {
-    if (start > at) parts.push(text.slice(at, start))
-    parts.push(
-      <mark key={start} className="rounded-[2px] bg-warn/35 text-text">
-        {text.slice(start, end)}
-      </mark>,
-    )
-    at = end
+  for (let i = 0; i + 1 < points.length; i++) {
+    const start = points[i]
+    const end = points[i + 1]
+
+    while (colour < colors.length && colors[colour].end <= start) colour++
+    while (mark < marks.length && marks[mark][1] <= start) mark++
+
+    const span = colors[colour]
+    const style = span && span.start <= start ? decoration(span) : undefined
+    const hit = mark < marks.length && marks[mark][0] <= start
+    const chunk = text.slice(start, end)
+
+    // A hit owns the colours of its piece — a match has to stand out against
+    // whatever the line was already painted — but keeps its weight and slant.
+    if (hit) {
+      parts.push(
+        <mark
+          key={start}
+          className="rounded-[2px] bg-warn/35 text-text"
+          style={style && { ...style, color: undefined, background: undefined }}
+        >
+          {chunk}
+        </mark>,
+      )
+    } else if (style) {
+      parts.push(
+        <span key={start} style={style}>
+          {chunk}
+        </span>,
+      )
+    } else {
+      parts.push(chunk)
+    }
   }
-  if (at < text.length) parts.push(text.slice(at))
   return parts
 }
 
@@ -208,8 +273,12 @@ export function LogView({
               >
                 {line.label && <span className="text-info">{line.label} </span>}
                 {line.time && <span className="text-faint">{line.time} </span>}
-                <span className={tone(line.text)}>
-                  <Highlighted text={line.text} spans={buffer.spansOf(line.text)} />
+                <span className={line.spans.length === 0 ? tone(line.text) : undefined}>
+                  <Painted
+                    text={line.text}
+                    colors={line.spans}
+                    marks={buffer.spansOf(line.text)}
+                  />
                 </span>
               </span>
             </div>

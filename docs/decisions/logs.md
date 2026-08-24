@@ -8,8 +8,8 @@ The roadmap called for xterm.js plus its search addon. It is the wrong tool here
 owns its own scrollback as a cell grid, so "show only the lines matching this regex" is impossible,
 match navigation means rescanning that grid, and 200k lines of cells cost far more memory than 200k
 strings. The list is the same `@tanstack/react-virtual` shape every other view already uses, which is
-also what the performance budget demands. Terminal fidelity is not lost by much — ANSI colour codes
-are stripped on ingest (`shared/lib/ansi.ts`) and severity is tinted from the text instead.
+also what the performance budget demands. Terminal fidelity is not lost by much: `shared/lib/ansi.ts`
+interprets the SGR codes itself (see below).
 
 Exec still needs xterm.js: it is a real terminal with input, resize and cursor addressing. See
 [terminal.md](terminal.md).
@@ -85,3 +85,38 @@ container that has already died.
 5k pending lines the oldest are dropped and counted, and the count rides along on the next chunk so
 the footer can show a real gap. Dropping the *newest* would be the obvious alternative and is wrong —
 when a pod floods, the lines you want are the ones it just wrote.
+
+### ANSI is parsed into spans, not stripped and not emulated
+
+Colour used to be dropped on ingest and replaced with a regex that tinted the line by severity. That
+is why a log looked nothing like the same container in a terminal: every logger that colours its
+output — zap, logrus, pino-pretty, Spring — had its colours thrown away at the door.
+
+`parseAnsi` splits a raw line into the plain text and a list of `{start, end, colour, weight}` runs
+over it. The plain text is what the buffer stores, so search, the `characters / columns` wrapping
+arithmetic and Ctrl+C all keep working on the string a reader actually sees — none of them has to
+know escape codes exist. Only the renderer does. It handles SGR and drops every other CSI sequence:
+cursor addressing means nothing to a list that cannot move a cursor.
+
+Two consequences fall out of the offsets:
+
+- Tab expansion happens after parsing and moves every glyph after it, so a line containing tabs keeps
+  its text and loses its colour. Colour is the cheaper of the two to give up, and tabs in a coloured
+  log line are rare.
+- `--timestamps` prepends kubelet's stamp, which the buffer splits back off, so the spans slide back
+  by its width and anything inside it is discarded.
+
+The 16 basic colours resolve to `--color-ansi-*` in `global.css` rather than to fixed hexes — a
+terminal remaps them to its own theme for the same reason, and `\e[30m` has to stay visible on the
+dark background. 256-colour and truecolor codes are passed through as-is: at that point the line is
+asking for one exact colour, not for a palette entry. Those variables live in `:root`/`.dark` and not
+in `@theme` because Tailwind v4 only emits a theme variable it can see spelled as a utility class,
+and these are only ever read through `var()` from an inline style.
+
+Severity tinting survives as the fallback for a line with no colour of its own, which is still most
+of them. A line that brought its own colours is never second-guessed.
+
+The search highlight and the colours are two independent range lists over one string, and either can
+straddle the other, so `Painted` cuts the line at every boundary of both and walks the two lists with
+forward-only cursors. A match wins the colours of the piece it covers — it has to stay findable
+against whatever the line was already painted — but keeps its weight and slant.

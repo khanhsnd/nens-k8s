@@ -1,4 +1,4 @@
-import { stripAnsi } from '@/shared/lib/ansi'
+import { parseAnsi, type AnsiSpan } from '@/shared/lib/ansi'
 import { matcher, type Matcher } from './log.search'
 import type { LogLine, LogSearch } from './log.types'
 
@@ -113,10 +113,32 @@ export class LogBuffer {
 }
 
 function parse(n: number, label: string, raw: string): LogLine {
+  const parsed = parseAnsi(raw)
   // Tabs are expanded here so a wrapped row is exactly `characters / columns` high.
-  const clean = stripAnsi(raw)
-  const text = clean.includes('\t') ? clean.replaceAll('\t', '    ') : clean
+  const tabs = parsed.text.includes('\t')
+  const text = tabs ? parsed.text.replaceAll('\t', '    ') : parsed.text
+  // A tab is four characters wider than it was, so the offsets the parser handed
+  // back no longer point at the same glyphs. Colour is the cheaper thing to drop.
+  const spans = tabs ? [] : parsed.spans
 
   const stamp = STAMP.exec(text)
-  return stamp ? { n, label, time: stamp[1], text: stamp[2] } : { n, label, time: '', text }
+  if (!stamp) return { n, label, time: '', text, spans }
+
+  // The stamp is kubelet's, prepended ahead of whatever the container wrote, so
+  // the offsets have to slide back past it and anything it covered is not colour.
+  const shift = stamp[1].length + 1
+  return {
+    n,
+    label,
+    time: stamp[1],
+    text: stamp[2],
+    spans: shifted(spans, shift),
+  }
+}
+
+function shifted(spans: AnsiSpan[], by: number): AnsiSpan[] {
+  if (spans.length === 0 || by === 0) return spans
+  return spans
+    .filter((span) => span.end > by)
+    .map((span) => ({ ...span, start: Math.max(0, span.start - by), end: span.end - by }))
 }

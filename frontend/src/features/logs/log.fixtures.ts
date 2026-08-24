@@ -7,6 +7,12 @@ const TICK = 250
 const PER_TICK = 6
 
 const LEVELS = ['INFO', 'INFO', 'INFO', 'INFO', 'DEBUG', 'WARN', 'ERROR']
+
+// Real containers ship ANSI, so the fixtures do too — it is the only way to see
+// the log's colouring without connecting to a cluster.
+const ESC = String.fromCharCode(27)
+const SGR: Record<string, string> = { INFO: '32', DEBUG: '90', WARN: '33', ERROR: '1;31' }
+const paint = (code: string, text: string) => `${ESC}[${code}m${text}${ESC}[0m`
 const MESSAGES = [
   'GET /v1/accounts/%s 200 in %dms',
   'POST /v1/payments 201 in %dms',
@@ -31,7 +37,7 @@ export function fixtureStream(
     const message = MESSAGES[seq % MESSAGES.length]
       .replace('%s', (seq * 7919).toString(36))
       .replace('%d', String((seq * 37) % 900))
-    const body = `${level.padEnd(5)} [${target.container}] ${message}`
+    const body = `${paint(SGR[level], level.padEnd(5))} ${paint('36', `[${target.container}]`)} ${message}`
     return opts.timestamps ? `${new Date().toISOString()} ${body}` : body
   }
 
