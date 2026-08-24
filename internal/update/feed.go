@@ -66,6 +66,7 @@ func (f *Feed) Status(ctx context.Context) (domain.UpdateStatus, error) {
 	status.Available = newer
 	status.CanInstall = newer && selfInstalling
 	status.Page = latest.page
+	status.Upgrade = upgradeCommand()
 	return status, nil
 }
 
@@ -247,6 +248,17 @@ type release struct {
 // the running exe. A macOS app bundle and a Linux archive were put wherever
 // their reader chose, so the release page is the honest answer there.
 const selfInstalling = runtime.GOOS == "windows"
+
+// The Cask the release workflow writes is the one packaged install path Nens has,
+// so macOS can hand over a command to copy instead of a paragraph about unzipping.
+// Windows replaces itself and a Linux tarball has no package manager behind it, so
+// neither has a line worth printing.
+func upgradeCommand() string {
+	if runtime.GOOS == "darwin" {
+		return "brew upgrade --cask nens"
+	}
+	return ""
+}
 
 func assetName(version string) string {
 	switch runtime.GOOS {

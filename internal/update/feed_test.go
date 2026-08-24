@@ -81,6 +81,11 @@ func TestStatusSeesANewerRelease(t *testing.T) {
 	if status.Page != "https://example.test/release" {
 		t.Errorf("page = %q", status.Page)
 	}
+	// The command is this platform's or it is nothing — the view prints whatever
+	// comes back rather than deciding which OS it is running on.
+	if status.Upgrade != upgradeCommand() {
+		t.Errorf("upgrade = %q, want %q", status.Upgrade, upgradeCommand())
+	}
 }
 
 func TestStatusOnTheLatestRelease(t *testing.T) {

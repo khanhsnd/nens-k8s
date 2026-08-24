@@ -7,6 +7,8 @@ type UpdateState = {
   checking: boolean
   installing: boolean
   error: string | null
+  /** When the last check landed — a check that changes nothing still has to look answered. */
+  checkedAt: number | null
   check: () => Promise<void>
   install: () => Promise<void>
   openRelease: () => Promise<void>
@@ -22,11 +24,12 @@ export const useUpdates = create<UpdateState>((set) => ({
   checking: false,
   installing: false,
   error: null,
+  checkedAt: null,
 
   check: async () => {
     set({ checking: true, error: null })
     try {
-      set({ status: await checkForUpdate(), checking: false })
+      set({ status: await checkForUpdate(), checking: false, checkedAt: Date.now() })
     } catch (error) {
       set({ checking: false, error: String(error) })
     }

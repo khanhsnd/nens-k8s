@@ -553,6 +553,7 @@ export namespace domain {
 	    available: boolean;
 	    canInstall: boolean;
 	    page: string;
+	    upgrade: string;
 	    development: boolean;
 	
 	    static createFrom(source: any = {}) {
@@ -566,6 +567,7 @@ export namespace domain {
 	        this.available = source["available"];
 	        this.canInstall = source["canInstall"];
 	        this.page = source["page"];
+	        this.upgrade = source["upgrade"];
 	        this.development = source["development"];
 	    }
 	}

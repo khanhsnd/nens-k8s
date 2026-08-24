@@ -3,11 +3,14 @@ package domain
 import "context"
 
 type UpdateStatus struct {
-	Current     string `json:"current"`
-	Latest      string `json:"latest"`
-	Available   bool   `json:"available"`
-	CanInstall  bool   `json:"canInstall"`
-	Page        string `json:"page"`
+	Current    string `json:"current"`
+	Latest     string `json:"latest"`
+	Available  bool   `json:"available"`
+	CanInstall bool   `json:"canInstall"`
+	Page       string `json:"page"`
+	// Upgrade is the one-line command this platform's package manager offers, or
+	// empty where there is none — a view that guessed it would have to know the OS.
+	Upgrade     string `json:"upgrade"`
 	Development bool   `json:"development"`
 }
 

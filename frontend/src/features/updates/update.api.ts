@@ -12,6 +12,7 @@ const DEVELOPMENT: UpdateStatus = {
   available: false,
   canInstall: false,
   page: '',
+  upgrade: '',
   development: true,
 }
 

@@ -102,6 +102,38 @@ replace a running exe.
 Nothing polls. The check runs when the settings dialog opens and when the user presses Check — a
 Kubernetes client that phones an external host on a schedule is a surprise nobody asked for.
 
+### The section answers "and now what"
+
+The first version of Settings → Updates was one line beside three buttons, and it failed at the only
+moment that matters. The line was `truncate`d, so the longest sentence — the one telling a macOS
+reader that the app cannot replace itself — was the one cut off; the app's `user-select: none` meant
+the half that survived could not be copied into a bug report either; and nothing recorded that the
+check had happened, so pressing **Check** on an up-to-date copy looked like a button that did
+nothing.
+
+What replaced it is a `report()` over `UpdateStatus`: one icon, one headline, and one sentence naming
+the next step — including for the states that have no button, *up to date* and *development build*.
+Nothing is clipped: the text wraps, the block is `select-text`, and the release page's URL is printed
+in full with a copy button beside it rather than hidden behind a **Release notes** label. `checkedAt`
+in the store puts a *checked at HH:MM* beside the section title, which is what makes a check that
+changes nothing still look answered. A failed check says the failure changed nothing and leaves the
+raw error in `ErrorText`, where it can be selected and copied.
+
+The buttons stayed as they were — `CanInstall` decides which one is primary — and moved onto their
+own row, because a button beside a sentence is what squeezed the sentence in the first place.
+
+macOS gets more than a sentence: `UpdateStatus.Upgrade` carries `brew upgrade --cask nens`, printed
+in a bordered mono box with a copy button, because a reader who installed from the tap wants the line
+rather than a paragraph describing it. The command comes from `update.Feed`'s `upgradeCommand()`
+beside `assetName` and `selfInstalling`, so it is one more thing the backend derives from
+`runtime.GOOS` and the view merely prints — Windows replaces itself and a Linux tarball has no
+package manager behind it, so both send an empty string and the box does not render. Ligatures are
+off in that box: a mono font that draws `--` as one long dash mistypes the command for anyone reading
+it instead of copying it.
+
+The command is the tap's *upgrade*, not its install: this section is only ever read by a copy of Nens
+that is already running. Someone who unzipped the bundle by hand has the release page beside it.
+
 ### Nothing is signed or notarized
 
 There is no code-signing certificate and no Apple Developer account, which shows up differently on
