@@ -13,6 +13,7 @@ function Section({ section, forceOpen }: { section: NavSection; forceOpen: boole
   const toggleSection = useNav((s) => s.toggleSection)
   const tab = useTabs(activeTab)
   const openTab = useTabs((s) => s.open)
+  const ensure = useClusters((s) => s.ensure)
   const open = forceOpen || expanded
   const Icon = section.icon
 
@@ -38,7 +39,12 @@ function Section({ section, forceOpen }: { section: NavSection; forceOpen: boole
             return (
               <button
                 key={leaf.id}
-                onClick={() => openTab(section.id, leaf.id, leaf.label)}
+                // Asking for a view is asking for its data, so the cluster is
+                // connected here rather than by a second press on Connect.
+                onClick={() => {
+                  openTab(section.id, leaf.id, leaf.label)
+                  void ensure()
+                }}
                 className={cn(
                   'block w-full truncate rounded-md py-[5px] pl-7 pr-2 text-left text-sm transition-colors',
                   selected

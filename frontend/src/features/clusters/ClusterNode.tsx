@@ -4,6 +4,7 @@ import { useDiscovery } from '@/features/discovery/discovery.store'
 import { useNav } from '@/features/navigation/nav.store'
 import { cn } from '@/shared/lib/cn'
 import { Dot, type Tone } from '@/shared/ui/Badge'
+import { ErrorText } from '@/shared/ui/ErrorText'
 import { Tooltip } from '@/shared/ui/Tooltip'
 import { useClusters } from './cluster.store'
 import { ClusterSettingsDialog } from './ClusterSettingsDialog'
@@ -148,9 +149,7 @@ export function ClusterNode({ cluster, children }: { cluster: Cluster; children:
       {open && (
         <div className="ml-[15px] border-l border-line pl-1">
           {cluster.phase === 'error' && (
-            <p className="py-1.5 pl-6 pr-2 text-xs text-danger">
-              {cluster.error || phase.label}
-            </p>
+            <ErrorText message={cluster.error || phase.label} className="py-1.5 pl-6 pr-2" />
           )}
           {children}
         </div>

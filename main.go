@@ -9,6 +9,7 @@ import (
 	"nens-k8s/internal/app"
 	"nens-k8s/internal/config"
 	"nens-k8s/internal/logging"
+	"nens-k8s/internal/shellenv"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -40,6 +41,10 @@ func main() {
 
 	current := version()
 	slog.Info("nens starting", "version", current, "config", dir)
+
+	// Before anything can dial a cluster: a kubeconfig may name a credential
+	// plugin, and a windowed process cannot see where those are installed.
+	shellenv.Restore()
 
 	logger, level := logging.Wails()
 	application := app.New(current)

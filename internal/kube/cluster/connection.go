@@ -3,6 +3,7 @@ package cluster
 import (
 	"context"
 	"sync"
+	"time"
 
 	"nens-k8s/internal/domain"
 
@@ -14,6 +15,20 @@ import (
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/restmapper"
 )
+
+/*
+How long the first call to the API server may take.
+
+It covers a credential plugin as well as the request, because the plugin runs
+inside the round trip — and a plugin can wait forever: kubelogin opens a browser
+and blocks on the redirect, so a login the user abandons is a connection that never
+resolves. A minute is long enough to sign in and short enough that the sidebar
+stops saying "connecting" when nobody is going to.
+
+It is deliberately not on the connection's own config: that one is what the
+informers watch with, and a watch is supposed to stay open.
+*/
+const probeTimeout = time.Minute
 
 type Clients struct {
 	Config    *rest.Config
@@ -42,7 +57,14 @@ func Dial(parent context.Context, meta domain.Cluster, config *rest.Config) (*Co
 		return nil, err
 	}
 
-	version, err := clientset.Discovery().ServerVersion()
+	probe := rest.CopyConfig(config)
+	probe.Timeout = probeTimeout
+	prober, err := kubernetes.NewForConfig(probe)
+	if err != nil {
+		return nil, err
+	}
+
+	version, err := prober.Discovery().ServerVersion()
 	if err != nil {
 		return nil, err
 	}

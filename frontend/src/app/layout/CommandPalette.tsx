@@ -21,6 +21,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const clusters = useClusters((s) => s.clusters)
   const activate = useClusters((s) => s.activate)
   const activeId = useClusters((s) => s.activeId)
+  const ensure = useClusters((s) => s.ensure)
   const resources = useDiscovery(clusterResources(activeId))
   const sections = useMemo(() => navSections(resources), [resources])
 
@@ -61,7 +62,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                 key={cluster.id}
                 value={`cluster ${cluster.name} ${cluster.context} ${cluster.server}`}
                 onSelect={() => {
-                  void activate(cluster.id)
+                  activate(cluster.id)
                   onOpenChange(false)
                 }}
                 className={`flex items-center gap-2 ${ITEM}`}
@@ -85,6 +86,8 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                   value={`${section.label} ${leaf.label}`}
                   onSelect={() => {
                     openTab(section.id, leaf.id, leaf.label)
+                    // The same intent as pressing the leaf in the sidebar.
+                    void ensure()
                     onOpenChange(false)
                   }}
                   className={ITEM}

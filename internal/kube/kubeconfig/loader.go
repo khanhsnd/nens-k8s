@@ -2,6 +2,7 @@ package kubeconfig
 
 import (
 	"cmp"
+	"log/slog"
 	"sort"
 	"strings"
 
@@ -9,6 +10,7 @@ import (
 
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
+	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
 )
 
 const (
@@ -76,5 +78,30 @@ func (l *Loader) RESTConfig(contextName string) (*rest.Config, error) {
 	cfg.QPS = defaultQPS
 	cfg.Burst = defaultBurst
 	cfg.UserAgent = "nens-k8s"
+	relaxInteractive(cfg, contextName)
 	return cfg, nil
+}
+
+/*
+Lets a credential plugin declared `interactiveMode: Always` run anyway.
+
+client-go reads that mode as "this plugin must be given a terminal", checks whether
+stdin is one, and refuses before running anything when it is not — which in a
+windowed app it never is. But the plugins that ask for it, kubelogin above all, do
+not actually want the terminal: they open a browser and wait for the redirect. The
+mode is there to stop a plugin *prompting into nowhere*, and downgrading to
+`IfAvailable` keeps exactly that guarantee — client-go still withholds stdin — while
+letting the browser flow reach the point where it can succeed.
+
+A plugin that genuinely needs to read from a terminal now fails when it tries,
+rather than before it starts, and `cluster.Explain` turns that into instructions.
+*/
+func relaxInteractive(cfg *rest.Config, contextName string) {
+	if cfg.ExecProvider == nil || cfg.ExecProvider.InteractiveMode != clientcmdapi.AlwaysExecInteractiveMode {
+		return
+	}
+
+	cfg.ExecProvider.InteractiveMode = clientcmdapi.IfAvailableExecInteractiveMode
+	slog.Info("credential plugin asked for a terminal; running it without one",
+		"context", contextName, "command", cfg.ExecProvider.Command)
 }

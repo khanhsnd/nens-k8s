@@ -95,3 +95,60 @@ stored expansion untouched, so clearing the filter restores what the user had op
 
 A section whose *own* label matches keeps all of its children, which is what makes typing an
 API group (`cert-manager.io`) list its kinds.
+
+### Credential plugins: PATH, the terminal that isn't there, and what the error says
+
+A kubeconfig that signs in through an `exec` credential plugin — `aws`, `gcloud`,
+`gke-gcloud-auth-plugin`, `az`, `kubelogin` — fails in a windowed app for reasons that never appear
+when the same kubeconfig is used from a shell. Three of them, each fixed separately:
+
+**The plugin is not on PATH.** A process launched from Finder or a Start-menu tile inherits a PATH
+that predates the user's shell profile; on macOS that is `/usr/bin:/bin:/usr/sbin:/sbin`. Every one of
+those plugins lives somewhere else. `internal/shellenv` reads the login shell's PATH once at startup
+and merges the entries this process does not already have. The merge is additive and appends — a
+binary that already resolved keeps resolving to the same file, so widening the PATH cannot change
+which `kubectl`-adjacent tool wins. Windows is skipped: PATH there comes from the registry for every
+process.
+
+**`interactiveMode: Always`.** client-go reads that as "give this plugin a terminal", finds stdin is
+not one, and refuses *before running anything*. But the plugins that ask for it — kubelogin above all
+— do not want the terminal; they open a browser and block on the redirect. The mode exists to stop a
+plugin prompting into nowhere, and `IfAvailable` keeps that: client-go still withholds stdin. So
+`Loader.RESTConfig` downgrades `Always` to `IfAvailable`, which turns a refusal into an attempt. A
+plugin that truly needs to read from a terminal now fails when it tries instead of before it starts,
+and that failure is legible.
+
+**The wording.** client-go describes the mechanism — "executable aws not found" is accurate and tells
+nobody that the app cannot see their shell's PATH. `cluster.Explain` maps the handful of causes that
+actually occur onto a sentence with an action in it, and passes anything it does not recognise through
+untouched rather than guessing. The original error still goes to `nens.log`; only the sidebar gets the
+rewrite.
+
+`Dial` also bounds the first request at a minute. A plugin runs inside the round trip and can wait
+forever — an abandoned browser login is a connection that never resolves — and that timeout is on a
+copy of the config, never the one the informers watch with, because a watch is supposed to stay open.
+
+### Opening a view connects; selecting a cluster does not
+
+`activate` used to connect, so picking a cluster in the sidebar opened a session against it. That is
+the wrong trigger twice over: expanding a node to read the names in its tree is not a request to talk
+to production, and the user who *did* want data still had to press Connect first if the cluster had
+been disconnected.
+
+The two are now separate. `activate` only moves the selection. `ensure` connects the active cluster if
+it is not already connected or on its way, and it is called from the places where a person asks to
+*see* something — pressing a leaf in the sidebar, or picking one in the command palette. Opening a
+view is the same intent as pressing Connect, so pressing both is friction with nothing behind it.
+
+`ensure` retries a failed cluster, because asking for the view again is what someone does instead of
+finding the Retry button. It does not retry on its own: nothing calls it from an effect, only from a
+press, so a cluster that cannot connect is attempted once per attempt the user makes.
+
+What this deliberately does not do is connect on startup. The last cluster is still selected and never
+dialled — `load` has always worked that way — and the tabs reopened alongside it stay empty until
+something is pressed. An app that reaches for every remembered cluster the moment it launches is an
+app that logs into production because it was left open.
+
+The cost: switching to a different cluster while a tab is open leaves that tab empty until a leaf is
+pressed. That follows from the rule above rather than being an oversight, and the fix if it grates is
+to have `activate` call `ensure` when a tab is already open — which is a different rule, not a bug fix.

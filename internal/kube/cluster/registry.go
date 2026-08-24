@@ -161,7 +161,8 @@ func (r *Registry) lookup(id string) (domain.Cluster, error) {
 
 func (r *Registry) fail(meta domain.Cluster, err error) (domain.Cluster, error) {
 	meta.Phase = domain.PhaseError
-	meta.Error = err.Error()
+	// The sidebar gets the actionable sentence; nens.log keeps the original.
+	meta.Error = Explain(err)
 	slog.Error("cluster connection failed", "cluster", meta.ID, "server", meta.Server, "error", err)
 	r.bus.Publish(event.TopicClusterChanged, meta)
 	return meta, err

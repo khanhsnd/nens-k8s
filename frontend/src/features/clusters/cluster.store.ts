@@ -15,7 +15,8 @@ type ClusterState = {
   activeId: string | null
   offline: boolean
   load: () => Promise<void>
-  activate: (id: string) => Promise<void>
+  activate: (id: string) => void
+  ensure: () => Promise<void>
   connect: (id: string) => Promise<void>
   disconnect: (id: string) => Promise<void>
   rename: (id: string, name: string) => Promise<void>
@@ -49,8 +50,25 @@ export const useClusters = create<ClusterState>((set, get) => ({
     }
   },
 
-  activate: async (id) => {
-    set({ activeId: id })
+  // Selecting a cluster is not asking to connect to it: the tree it reveals is the
+  // declared catalog, and reading a name off it should not open a session against
+  // production. `ensure` is what turns looking into connecting.
+  activate: (id) => set({ activeId: id }),
+
+  /**
+   * Connect the active cluster if it is not already on its way, called wherever
+   * the user asks to *see* something — opening a view is the same intent as
+   * pressing Connect, and having to press both is the friction this removes.
+   *
+   * A failed cluster is retried, because asking for a view again is what a person
+   * does instead of hunting for the Retry button.
+   */
+  ensure: async () => {
+    const id = get().activeId
+    if (!id) return
+
+    const phase = get().clusters.find((c) => c.id === id)?.phase
+    if (phase === 'connected' || phase === 'connecting') return
     await get().connect(id)
   },
 

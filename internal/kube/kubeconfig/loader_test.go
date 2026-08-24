@@ -1,6 +1,11 @@
 package kubeconfig
 
-import "testing"
+import (
+	"strings"
+	"testing"
+
+	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
+)
 
 func clusterNamed(t *testing.T, loader *Loader, id string) string {
 	t.Helper()
@@ -44,5 +49,68 @@ func TestRenameAliasesTheContextName(t *testing.T) {
 	}
 	if name := clusterNamed(t, loader, "Paste Me"); name != "Paste Me" {
 		t.Errorf("name = %q, want the context name back", name)
+	}
+}
+
+const execContext = `apiVersion: v1
+kind: Config
+current-context: Needs Login
+clusters:
+  - name: oidc
+    cluster:
+      server: https://127.0.0.1:6443
+contexts:
+  - name: Needs Login
+    context:
+      cluster: oidc
+      user: oidc
+users:
+  - name: oidc
+    user:
+      exec:
+        apiVersion: client.authentication.k8s.io/v1beta1
+        command: kubelogin
+        args: ["get-token"]
+        interactiveMode: Always
+`
+
+func TestRESTConfigRunsAnAlwaysInteractivePluginWithoutATerminal(t *testing.T) {
+	loader, _ := newLoader(t)
+
+	if _, err := loader.Import(execContext); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := loader.RESTConfig("Needs Login")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ExecProvider == nil {
+		t.Fatal("no exec provider on the config")
+	}
+	// Left at Always, client-go refuses before running the plugin, because a
+	// windowed app never has a terminal on stdin.
+	if got := cfg.ExecProvider.InteractiveMode; got != clientcmdapi.IfAvailableExecInteractiveMode {
+		t.Fatalf("interactive mode = %q, want IfAvailable", got)
+	}
+	if cfg.ExecProvider.Command != "kubelogin" {
+		t.Errorf("command = %q, want it left alone", cfg.ExecProvider.Command)
+	}
+}
+
+func TestRESTConfigLeavesOtherInteractiveModesAlone(t *testing.T) {
+	loader, _ := newLoader(t)
+
+	never := strings.Replace(execContext, "interactiveMode: Always", "interactiveMode: Never", 1)
+	if _, err := loader.Import(never); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := loader.RESTConfig("Needs Login")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.ExecProvider.InteractiveMode; got != clientcmdapi.NeverExecInteractiveMode {
+		t.Fatalf("interactive mode = %q, want Never", got)
 	}
 }
