@@ -179,7 +179,7 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
-`.github/workflows/release.yml` stamps `wails.json` from the tag on `windows-latest`, `macos-14` and
+`.github/workflows/release.yml` stamps `wails.json` from the tag on `windows-latest`, `macos-15` and
 `ubuntu-22.04`, builds that platform's asset (Windows builds two: the installer and the portable
 zip), and a fourth job collects them all, writes one
 `checksums.txt` over them and publishes the release. The repository is public, so the app reads that
@@ -199,6 +199,15 @@ that had nothing wrong with it. It is worse: `downloads.sourceforge.net` answers
 interstitial rather than the archive, and `Expand-Archive` then dies on an HTML file with an empty
 `OperationStopped` message that says nothing about what happened. Chocolatey fails loudly and rarely;
 the mirror fails silently and often. Retrying the release is the answer to a 504.
+
+### The macOS runner is pinned, and the pin expires
+
+GitHub retires macOS runner images on its own schedule, and a retired label is not an error in the
+workflow file — the job is queued, then cancelled with *The configuration 'macos-14-arm64-us-default'
+is not supported*, and the release job that needs it never runs. That is how `v0.2.3` failed, and
+the fix was moving the pin to `macos-15`. `macos-latest` would avoid the next retirement but moves
+the Xcode and SDK under the build without a commit saying so; a pinned image that fails loudly is
+the cheaper of the two surprises.
 
 ### The Homebrew Cask is written by the release, not maintained by hand
 
