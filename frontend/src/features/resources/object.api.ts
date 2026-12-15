@@ -1,4 +1,4 @@
-import { Apply, Delete, Events, Get, Owners, Scale } from '@bindings/go/app/ResourceAPI'
+import { Apply, Delete, Events, Get, Owners, Patch, Scale } from '@bindings/go/app/ResourceAPI'
 import type { domain } from '@bindings/go/models'
 import { useClusters } from '@/features/clusters/cluster.store'
 import type { Kind } from './kinds'
@@ -37,6 +37,15 @@ export async function getObject(ref: ResourceRef): Promise<K8sObject> {
 export async function applyObject(ref: ResourceRef, object: K8sObject): Promise<K8sObject> {
   requireCluster()
   return (await Apply(send(ref), object)) as K8sObject
+}
+
+/** A JSON merge patch: a null removes a key. */
+export async function patchObject(
+  ref: ResourceRef,
+  patch: Record<string, unknown>,
+): Promise<K8sObject> {
+  requireCluster()
+  return (await Patch(send(ref), patch)) as K8sObject
 }
 
 export async function deleteObject(ref: ResourceRef): Promise<void> {

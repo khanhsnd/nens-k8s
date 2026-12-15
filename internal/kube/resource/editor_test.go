@@ -168,6 +168,31 @@ func TestApplySendsTheEditedObjectAsAnApplyPatch(t *testing.T) {
 	}
 }
 
+func TestPatchMergesAndANullRemovesAKey(t *testing.T) {
+	labelled := object("v1", "Pod", "alpha", nil)
+	labelled.Object["metadata"].(map[string]any)["labels"] = map[string]any{"keep": "1", "drop": "1"}
+	editor, _ := newEditor(t, labelled)
+
+	patch := map[string]any{
+		"metadata": map[string]any{"labels": map[string]any{"drop": nil, "added": "2"}},
+	}
+	patched, err := editor.Patch(context.Background(), podRef("alpha"), patch)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	labels := patched["metadata"].(map[string]any)["labels"].(map[string]any)
+	if _, found := labels["drop"]; found {
+		t.Error("a null in a merge patch should remove the key")
+	}
+	if labels["keep"] != "1" || labels["added"] != "2" {
+		t.Errorf("labels = %v, want keep=1 and added=2", labels)
+	}
+	if _, found := patched["metadata"].(map[string]any)["managedFields"]; found {
+		t.Error("managedFields should be trimmed off the payload")
+	}
+}
+
 func TestScaleSetsReplicas(t *testing.T) {
 	deployment := object("apps/v1", "Deployment", "alpha-deploy", map[string]any{
 		"spec": map[string]any{"replicas": int64(1)},

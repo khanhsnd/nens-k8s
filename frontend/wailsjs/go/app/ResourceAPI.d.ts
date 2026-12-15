@@ -12,6 +12,8 @@ export function Get(arg1:domain.ResourceRef):Promise<Record<string, any>>;
 
 export function Owners(arg1:domain.ResourceRef):Promise<Array<domain.OwnerRef>>;
 
+export function Patch(arg1:domain.ResourceRef,arg2:Record<string, any>):Promise<Record<string, any>>;
+
 export function Scale(arg1:domain.ResourceRef,arg2:number):Promise<void>;
 
 export function Subscribe(arg1:string,arg2:string,arg3:domain.GVR,arg4:string):Promise<domain.Subscription>;

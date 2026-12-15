@@ -112,3 +112,23 @@ throw the buffer away — the drawer's close button, its tab strip, selecting an
 action exists. Threading a callback down instead would have stopped at the drawer, and row selection
 lives two components above it. Closing the app tab is deliberately not guarded: the tab is the
 subscription's owner, and blocking it would mean blocking cluster switches too.
+
+### ConfigMap and Secret data is a form, saved with a merge patch
+
+`KindSpec.data` (`'configmap' | 'secret'`) adds a **Data** tab and makes it the drawer's first, so
+those kinds open on their keys rather than on YAML; the YAML tab is still beside it. The tab is
+`ObjectData` over `data.codec.ts`: a `DataCodec` per kind reads the maps it owns into a flat entry
+list (`data` + `binaryData` for a ConfigMap, `data` for a Secret) and turns the edited list back
+into a patch. An entry's `value` is always the wire form — base64 where the API stores base64 — so a
+key nobody touched goes back byte for byte, and `EntryView` decides what is shown: the decoded text
+or the base64, per key. A value that is not text (invalid UTF-8, or control characters other than
+whitespace) has no text form and only ever shows as base64.
+
+Saving is `ResourceAPI.Patch`, a JSON merge patch, not the YAML tab's forced apply. Removing a key is
+the reason: server-side apply only drops a field the `nens` manager owns, and a key created by
+`kubectl create` or by Helm is owned by someone else, so an apply without it would leave it in place
+and report success. The patch sends each data map in full with `null` for every removed key, plus
+`metadata.resourceVersion`, so a concurrent change is still a conflict rather than an overwrite.
+
+Secret values are masked until revealed, per key or with **Reveal all**, for the same reason a
+Secret-sourced env var is: a screen share should not leak it by default.

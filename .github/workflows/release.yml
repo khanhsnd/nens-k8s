@@ -69,10 +69,28 @@ jobs:
           if ($null -eq $built) { throw 'Wails did not produce an NSIS installer' }
           Copy-Item $built.FullName "build/bin/nens-$version-windows-x64-setup.exe"
 
+      # A second build, because the portable exe differs from the installed one:
+      # the `portable` tag stops it offering to run the installer over itself.
+      - name: Build the portable zip
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          $version = $env:TAG.TrimStart('v')
+          wails build -platform windows/amd64 -tags portable -ldflags "-X main.version=$version"
+          $exe = 'build/bin/nens.exe'
+          if (-not (Test-Path $exe)) { throw 'Wails did not produce nens.exe' }
+          $staging = "build/bin/nens-$version-windows-x64-portable"
+          New-Item -ItemType Directory -Force $staging | Out-Null
+          Copy-Item $exe "$staging/nens.exe"
+          Compress-Archive -Path "$staging/*" -DestinationPath "$staging.zip" -Force
+
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: build/bin/nens-*-windows-x64-setup.exe
+          path: |
+            build/bin/nens-*-windows-x64-setup.exe
+            build/bin/nens-*-windows-x64-portable.zip
 
   macos:
     runs-on: macos-14
@@ -186,6 +204,7 @@ jobs:
             | Platform | Asset | Updating |
             | --- | --- | --- |
             | Windows 10/11 x64 | `-windows-x64-setup.exe` | Settings → Updates installs it |
+            | Windows 10/11 x64, portable | `-windows-x64-portable.zip` | Settings → Updates opens this page |
             | macOS 12+ universal | `-macos-universal.zip` | Settings → Updates opens this page |
             | Linux x64 (WebKit2GTK 4.1) | `-linux-x64.tar.gz` | Settings → Updates opens this page |
 

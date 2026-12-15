@@ -15,6 +15,7 @@
 ## Download
 
 [Windows x64 (.exe)](https://github.com/khanhsnd/nens-k8s/releases/latest) ·
+[Windows x64 portable (.zip)](https://github.com/khanhsnd/nens-k8s/releases/latest) ·
 [macOS universal (.zip)](https://github.com/khanhsnd/nens-k8s/releases/latest) ·
 [Linux x64 (.tar.gz)](https://github.com/khanhsnd/nens-k8s/releases/latest)
 
@@ -35,6 +36,7 @@ Built with [Wails v2](https://wails.io) (Go + React), so there is no Electron bu
 - Connect to any context in your kubeconfig, add or paste extra kubeconfig files
 - Live resource tables backed by informers, virtualized, with Excel-style cell selection
 - YAML view, edit and server-side apply; create new objects from templates
+- ConfigMap and Secret data as a form: masked Secret values, text/base64 per key, add/remove keys
 - Container logs and an interactive shell as dockable panels
 - Port forwarding
 - API discovery, so CRDs show up as first-class kinds
@@ -54,6 +56,12 @@ Nothing is signed or notarized yet, so each platform needs one extra step.
 ### Windows 10/11 x64 — `nens-<version>-windows-x64-setup.exe`
 
 Run the installer. SmartScreen will warn: **More info** → **Run anyway**.
+
+### Windows 10/11 x64, portable — `nens-<version>-windows-x64-portable.zip`
+
+No installer and no administrator prompt: unzip anywhere (a USB stick works) and run `nens.exe`.
+It needs the WebView2 runtime, which Windows 10/11 already ship. Settings and imported kubeconfigs
+still live in `%AppData%\Nens`, so the installed and the portable copy share them.
 
 ### macOS 12+ universal — `nens-<version>-macos-universal.zip`
 
@@ -93,6 +101,7 @@ Every release ships a `checksums.txt` you can verify a download against.
 **Settings → Updates** checks GitHub Releases on demand — it never polls in the background.
 
 - **Windows** — *Install and restart* downloads and installs the new version in place.
+- **Windows portable** — the button opens the release page; download the new zip and replace `nens.exe`.
 - **macOS / Linux** — the button opens the release page; download the new asset and repeat the install steps above.
 
 ## Build from source

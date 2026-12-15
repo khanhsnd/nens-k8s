@@ -367,11 +367,12 @@ function makeConfigMaps(): K8sObject[] {
       kind: 'ConfigMap',
       metadata: meta(`${app}-config`, index * NAMESPACES.length + offset, namespace),
       data: {
-        'app.yaml': 'log_level: info\n',
+        'app.yaml': 'log_level: info\nlisten: 0.0.0.0:8080\ncache:\n  ttl: 30s\n  size: 512\n',
         'features.json': '{"beta":false}',
         LOG_FORMAT: 'json',
         MAX_WORKERS: '8',
       },
+      binaryData: { 'favicon.ico': 'AAABAAEAEBAAAAEAIABoBAAAFgAAACgAAAAQ' },
     })),
   )
 }
@@ -386,6 +387,7 @@ function makeSecrets(): K8sObject[] {
       metadata: meta(`${app}-db`, index * NAMESPACES.length + offset, namespace),
       type: 'Opaque',
       data: {
+        username: base64(app),
         password: base64(`s3cr3t-${app}-${offset}`),
         'connection-string': base64(`postgres://${app}:s3cr3t@postgres.${namespace}:5432/${app}`),
       },

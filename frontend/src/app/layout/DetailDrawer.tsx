@@ -4,6 +4,7 @@ import { useEditorGuard } from '@/features/resources/editor.store'
 import type { Kind } from '@/features/resources/kinds'
 import { refOf } from '@/features/resources/object.api'
 import { ObjectActions } from '@/features/resources/ObjectActions'
+import { ObjectData } from '@/features/resources/ObjectData'
 import { ObjectEvents } from '@/features/resources/ObjectEvents'
 import { ObjectOverview } from '@/features/resources/ObjectOverview'
 import { ObjectYaml } from '@/features/resources/ObjectYaml'
@@ -12,7 +13,11 @@ import { cn } from '@/shared/lib/cn'
 import { usePanelSize } from '@/shared/ui/panel.size'
 import { Resizer } from '@/shared/ui/Resizer'
 
-const TABS = ['Overview', 'YAML', 'Events'] as const
+type Tab = 'Overview' | 'Data' | 'YAML' | 'Events'
+
+/** A kind that holds data opens on its form; everything else on the Overview. */
+const tabsOf = (kind: Kind): Tab[] =>
+  kind.data ? ['Data', 'Overview', 'YAML', 'Events'] : ['Overview', 'YAML', 'Events']
 
 export function DetailDrawer({
   object,
@@ -26,7 +31,10 @@ export function DetailDrawer({
   onClose: () => void
 }) {
   const guard = useEditorGuard((s) => s.guard)
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Overview')
+  const tabs = tabsOf(kind)
+  const [chosen, setTab] = useState<Tab>(tabs[0])
+  // The drawer outlives a change of kind, so a tab the new kind lacks falls back.
+  const tab = tabs.includes(chosen) ? chosen : tabs[0]
   const [width, setWidth] = usePanelSize('drawer', { initial: 460, min: 360, max: 1100 })
 
   const uid = object.metadata.uid
@@ -57,7 +65,7 @@ export function DetailDrawer({
       </div>
 
       <div className="flex shrink-0 gap-1 border-b border-line px-2">
-        {TABS.map((item) => (
+        {tabs.map((item) => (
           <button
             key={item}
             onClick={() => guard(() => setTab(item))}
@@ -76,6 +84,7 @@ export function DetailDrawer({
 
       <div className="flex min-h-0 flex-1 flex-col">
         {tab === 'Overview' && <ObjectOverview object={object} kind={kind} target={target} />}
+        {tab === 'Data' && kind.data && <ObjectData target={target} kind={kind.data} />}
         {tab === 'YAML' && <ObjectYaml target={target} />}
         {tab === 'Events' && <ObjectEvents target={target} />}
       </div>

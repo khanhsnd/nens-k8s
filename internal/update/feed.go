@@ -246,8 +246,9 @@ type release struct {
 
 // Only the Windows build replaces itself: it ships an NSIS installer that owns
 // the running exe. A macOS app bundle and a Linux archive were put wherever
-// their reader chose, so the release page is the honest answer there.
-const selfInstalling = runtime.GOOS == "windows"
+// their reader chose, so the release page is the honest answer there — and so is
+// the portable Windows zip, which no installer owns either.
+const selfInstalling = runtime.GOOS == "windows" && !portable
 
 // The Cask the release workflow writes is the one packaged install path Nens has,
 // so macOS can hand over a command to copy instead of a paragraph about unzipping.

@@ -8,6 +8,7 @@ release.
 | Platform | Asset | What Settings → Updates does |
 | --- | --- | --- |
 | Windows 10/11 x64 | `nens-<version>-windows-x64-setup.exe` | downloads it, checks the hash, runs it, quits |
+| Windows 10/11 x64, portable | `nens-<version>-windows-x64-portable.zip` | opens the release page |
 | macOS 12+ universal | `nens-<version>-macos-universal.zip` | opens the release page |
 | Linux x64 | `nens-<version>-linux-x64.tar.gz` | opens the release page |
 
@@ -26,6 +27,25 @@ The Linux build links against WebKit2GTK **4.0**, Wails' default, built on `ubun
 runner image that carries `libwebkit2gtk-4.0-dev`. A distribution that ships only 4.1 (Ubuntu 24.04
 and later) needs `wails build -tags webkit2_41` against `libwebkit2gtk-4.1-dev` instead, which is a
 second asset nobody has asked for yet.
+
+### The portable zip is a second build, not a copy of the installer's exe
+
+The portable asset is `nens.exe` alone in a zip — no installer, no administrator prompt. It is built
+a second time with `-tags portable` rather than lifted out of the NSIS build, because the two exes
+must answer **Install and restart** differently: running the setup from a portable copy would put a
+second Nens in Program Files and leave the unzipped one exactly where it was, still out of date. The
+tag sets `update.portable`, which turns `selfInstalling` off, so the portable exe behaves like the
+macOS and Linux builds and opens the release page.
+
+A build tag rather than a runtime guess (is the exe under Program Files? is there an uninstall
+registry key?) for the same reason the other platforms do not guess: the build knows what it was
+packaged as, and a heuristic would one day be wrong about someone's install. The updater keeps
+looking for the setup asset's name — the portable build never downloads anything, so it never needs
+its own name in `assetName`.
+
+The portable copy keeps its data in `%AppData%/Nens` like the installed one. Writing settings beside
+the exe was not done: a zip unpacked under Program Files cannot write there, and two copies sharing
+one settings file is what someone moving from one to the other expects.
 
 ### wails.json is the only place a version is written
 
@@ -160,7 +180,8 @@ git push origin v0.2.0
 ```
 
 `.github/workflows/release.yml` stamps `wails.json` from the tag on `windows-latest`, `macos-14` and
-`ubuntu-22.04`, builds that platform's asset, and a fourth job collects all three, writes one
+`ubuntu-22.04`, builds that platform's asset (Windows builds two: the installer and the portable
+zip), and a fourth job collects them all, writes one
 `checksums.txt` over them and publishes the release. The repository is public, so the app reads that
 feed unauthenticated and no token is involved — the default `GITHUB_TOKEN` with `contents: write` is
 all the workflow needs.

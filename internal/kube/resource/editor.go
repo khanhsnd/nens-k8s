@@ -2,6 +2,7 @@ package resource
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -61,6 +62,29 @@ func (e *Editor) Apply(ctx context.Context, ref domain.ResourceRef, object map[s
 		return nil, err
 	}
 	return trim(applied), nil
+}
+
+// Patch is a JSON merge patch under the same field manager. A body that carries
+// metadata.resourceVersion is rejected with a conflict when the object moved on,
+// which is the same concurrency check Apply relies on.
+func (e *Editor) Patch(ctx context.Context, ref domain.ResourceRef, patch map[string]any) (map[string]any, error) {
+	client, _, err := e.client(ref)
+	if err != nil {
+		return nil, err
+	}
+
+	body, err := json.Marshal(patch)
+	if err != nil {
+		return nil, err
+	}
+
+	patched, err := client.Patch(ctx, ref.Name, types.MergePatchType, body, metav1.PatchOptions{
+		FieldManager: fieldManager,
+	})
+	if err := audit("patch", ref, err); err != nil {
+		return nil, err
+	}
+	return trim(patched), nil
 }
 
 func (e *Editor) Delete(ctx context.Context, ref domain.ResourceRef) error {

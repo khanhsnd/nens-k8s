@@ -22,6 +22,10 @@ export function Owners(arg1) {
   return window['go']['app']['ResourceAPI']['Owners'](arg1);
 }
 
+export function Patch(arg1, arg2) {
+  return window['go']['app']['ResourceAPI']['Patch'](arg1, arg2);
+}
+
 export function Scale(arg1, arg2) {
   return window['go']['app']['ResourceAPI']['Scale'](arg1, arg2);
 }

@@ -36,6 +36,10 @@ func (a *ResourceAPI) Apply(ref domain.ResourceRef, object map[string]any) (map[
 	return a.editor.Apply(a.ctx, ref, object)
 }
 
+func (a *ResourceAPI) Patch(ref domain.ResourceRef, patch map[string]any) (map[string]any, error) {
+	return a.editor.Patch(a.ctx, ref, patch)
+}
+
 func (a *ResourceAPI) Delete(ref domain.ResourceRef) error {
 	return a.editor.Delete(a.ctx, ref)
 }

@@ -3,7 +3,9 @@ import { CRD_COLUMNS } from './crd.columns'
 import { DEPLOYMENT_COLUMNS } from './deployment.columns'
 import { INGRESS_COLUMNS } from './ingress.columns'
 import { NODE_COLUMNS } from './node.columns'
+import type { DataKind } from './data.codec'
 import { POD_COLUMNS } from './pod.columns'
+import { SECRET_COLUMNS } from './secret.columns'
 import { SERVICE_COLUMNS } from './service.columns'
 import type { GVR, ResourceColumn } from './resource.types'
 
@@ -29,6 +31,8 @@ export type KindSpec = {
   forward?: boolean
   /** Runs containers itself, so the drawer lists their spec and their state. */
   containers?: boolean
+  /** Holds key/value data, so the drawer opens on a form instead of YAML. */
+  data?: DataKind
 }
 
 /** A spec resolved against a cluster: the columns are always there. */
@@ -87,8 +91,13 @@ export const KINDS: Record<string, KindSpec> = {
   jobs: { gvr: at('batch', 'v1', 'jobs'), namespaced: true, logs: true },
   cronjobs: { gvr: at('batch', 'v1', 'cronjobs'), namespaced: true },
 
-  configmaps: { gvr: core('configmaps'), namespaced: true, columns: CONFIGMAP_COLUMNS },
-  secrets: { gvr: core('secrets'), namespaced: true },
+  configmaps: {
+    gvr: core('configmaps'),
+    namespaced: true,
+    columns: CONFIGMAP_COLUMNS,
+    data: 'configmap',
+  },
+  secrets: { gvr: core('secrets'), namespaced: true, columns: SECRET_COLUMNS, data: 'secret' },
   resourcequotas: { gvr: core('resourcequotas'), namespaced: true },
   limitranges: { gvr: core('limitranges'), namespaced: true },
   hpa: { gvr: at('autoscaling', 'v2', 'horizontalpodautoscalers'), namespaced: true },
