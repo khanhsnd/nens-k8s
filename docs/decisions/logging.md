@@ -61,3 +61,42 @@ frontend batch, and it must not become 5k log lines. The same reasoning puts the
 
 Nothing logs an object's contents, a token, or a kubeconfig's credentials: the paths and names are
 what identify a problem, and the values are what would make the file unsafe to send.
+
+### A freeze and a crash leave a file each
+
+A Windows report of *"the window opens and spins forever"* could not be answered from `nens.log`:
+the last line was `nens starting`, whether the hang was in WebView2, in the page or later. Three
+things close that gap, all in `internal/health`.
+
+**Stages.** The log marks each step of a launch: `nens starting` (now with the Windows build and the
+WebView2 runtime version — `not installed` is a complete diagnosis), `window and webview created`
+(Wails' `OnStartup`, which on Windows runs after both exist), `page loaded` (`OnDomReady`), and
+`frontend running` (the first heartbeat, sent from a React effect, so it means the UI rendered).
+The last line present is where it stopped.
+
+**A watchdog, fed by the page.** The frontend calls `HealthAPI.Beat` every 5s. When no beat has come
+60s after launch, or for 2 minutes after one has, `health.Watchdog` writes every goroutine's stack
+to `nens-hang.txt` and logs `the window stopped responding`. The heartbeat travels through the
+webview and the window's message loop, so a stuck page and a stuck UI thread both stop it — and the
+dump tells them apart: a blocked Windows call shows on the main goroutine, while Go stacks that are
+all idle put the hang in the page. Bound calls run on their own goroutines, so a slow binding
+cannot be what froze the window; one would show up in the dump all the same.
+
+The 2-minute limit is set by Chromium, not by impatience: it throttles a hidden page's timers to
+once a minute, and a minimized window must not read as a hang. A machine that slept is not a hang
+either — a check that arrives long after it was scheduled moves every deadline forward by the gap.
+One stall writes one dump; a beat re-arms it and logs `the window is responding again`. The file
+is overwritten, because the newest stall is the one being asked about and the log keeps the time of
+every earlier one.
+
+`domain.Liveness` is the port, though logging itself has none: the watchdog is something the
+frontend *calls*, and every binding reaches its adapter through a port.
+
+**Crash output.** A windowed process has no console, so an unrecovered panic or a fatal runtime
+error printed its trace to nowhere and the app simply disappeared. `debug.SetCrashOutput` sends it
+to `nens-crash.txt`, appended so an earlier crash survives the relaunch. It is set before anything
+else in `main`, ahead of even the first log line.
+
+`NENS_DISABLE_GPU=1` starts WebView2 without hardware acceleration — a driver that hangs it
+produces exactly this symptom, and an environment variable is a switch a user can flip without a
+new build. `nens starting` records whether it was on.

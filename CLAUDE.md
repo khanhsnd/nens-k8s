@@ -43,14 +43,14 @@ go test ./internal/...
 
 `go test ./internal/...` covers the adapters against fakes — the root package is excluded because its `//go:embed all:frontend/dist` cannot load before the frontend is built — a fake dynamic client for `internal/kube/resource`, an `httptest` API server for `internal/kube/cluster` and `internal/update`, temp dirs for `internal/kube/kubeconfig` and `internal/config` (`t.Setenv` keeps the real `~/.kube/config` and `%AppData%` out of them). See `docs/decisions/testing.md`. There are no frontend tests.
 
-`NENS_LOG_LEVEL=debug` raises both slog and Wails' own logger; the log is `%AppData%/Nens/nens.log`.
+`NENS_LOG_LEVEL=debug` raises both slog and Wails' own logger; the log is `%AppData%/Nens/nens.log`. Beside it, `nens-hang.txt` holds goroutine stacks when the page stops sending heartbeats and `nens-crash.txt` holds fatal Go traces; `NENS_DISABLE_GPU=1` turns off WebView2 hardware acceleration — see `decisions/logging.md`.
 
 ## Architecture rules
 
 These are load-bearing — `docs/ROADMAP.md` states them and the code follows them:
 
 - `internal/domain` — entities and **port interfaces only**. Imports no Wails and no infra beyond `k8s.io/client-go/rest`.
-- `internal/kube/*` — adapters implementing those ports (`kubeconfig.Loader` → `KubeconfigSource` + `KubeconfigFiles`, `cluster.Registry` → `ClusterRegistry`, `resource.Store` → `ResourceSubscriber`, `discovery.Cache` → `APIDiscovery`, `metrics.Reader` → `MetricsSampler`, `pods.Resolver` → `ContainerResolver`, `logs.Streamer` → `LogStreamer`, `exec.Runner` → `ExecRunner`, `forward.Registry` → `PortForwarder`, `helm.Client` → `HelmClient`). `internal/config` is the settings adapter (`SettingsStore`), `internal/update` the release feed (`Updater`).
+- `internal/kube/*` — adapters implementing those ports (`kubeconfig.Loader` → `KubeconfigSource` + `KubeconfigFiles`, `cluster.Registry` → `ClusterRegistry`, `resource.Store` → `ResourceSubscriber`, `discovery.Cache` → `APIDiscovery`, `metrics.Reader` → `MetricsSampler`, `pods.Resolver` → `ContainerResolver`, `logs.Streamer` → `LogStreamer`, `exec.Runner` → `ExecRunner`, `forward.Registry` → `PortForwarder`, `helm.Client` → `HelmClient`). `internal/config` is the settings adapter (`SettingsStore`), `internal/update` the release feed (`Updater`), `internal/health` the startup and hang watchdog (`Liveness`, fed by `HealthAPI.Beat`).
 - `internal/logging` is the one infrastructure package with no port: it configures `slog.Default()` and bridges Wails' logger into it, and everything else calls `slog` directly — see `decisions/logging.md`.
 - `internal/app/*` — the Wails binding surface only, no logic. One struct per bounded API (`ClusterAPI`, `KubeconfigAPI`, `ResourceAPI`), registered in `App.Bindings()`.
 - `internal/event` — the only package allowed to touch `runtime.EventsEmit`. Everything else publishes through `domain.Publisher`. Other Wails runtime calls (native dialogs) belong in `internal/app`, which is the Wails edge — never deeper.

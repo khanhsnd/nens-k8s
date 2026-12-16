@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"log/slog"
@@ -8,6 +9,7 @@ import (
 
 	"nens-k8s/internal/app"
 	"nens-k8s/internal/config"
+	"nens-k8s/internal/health"
 	"nens-k8s/internal/logging"
 	"nens-k8s/internal/shellenv"
 
@@ -19,6 +21,9 @@ import (
 
 //go:embed all:frontend/dist
 var assets embed.FS
+
+// NENS_DISABLE_GPU=1 starts the webview without hardware acceleration.
+const gpuEnv = "NENS_DISABLE_GPU"
 
 //go:embed wails.json
 var project []byte
@@ -39,15 +44,26 @@ func main() {
 	dir, _ := config.Dir()
 	stop := logging.Setup(dir)
 
+	// Before anything else can fail: a windowed process has no console, so a
+	// fatal Go error is otherwise printed to nowhere.
+	health.CaptureCrashes(dir)
+
 	current := version()
-	slog.Info("nens starting", "version", current, "config", dir)
+	// A GPU driver that hangs WebView2 freezes the window outright; this is the
+	// switch a user can flip without a new build.
+	gpuOff := os.Getenv(gpuEnv) == "1"
+	slog.Info("nens starting", append([]any{"version", current, "config", dir, "gpu_disabled", gpuOff}, health.Describe()...)...)
 
 	// Before anything can dial a cluster: a kubeconfig may name a credential
 	// plugin, and a windowed process cannot see where those are installed.
 	shellenv.Restore()
 
 	logger, level := logging.Wails()
-	application := app.New(current)
+	watchdog := health.NewWatchdog(dir)
+	watching, stopWatching := context.WithCancel(context.Background())
+	go watchdog.Run(watching)
+
+	application := app.New(current, watchdog)
 
 	err := wails.Run(&options.App{
 		Title:            "Nens",
@@ -62,11 +78,14 @@ func main() {
 		Windows: &windows.Options{
 			WebviewIsTransparent: false,
 			WindowIsTranslucent:  false,
+			WebviewGpuIsDisabled: gpuOff,
 		},
 		OnStartup:  application.Startup,
+		OnDomReady: application.DomReady,
 		OnShutdown: application.Shutdown,
 		Bind:       application.Bindings(),
 	})
+	stopWatching()
 	if err != nil {
 		slog.Error("nens stopped", "error", err)
 		stop()

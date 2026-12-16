@@ -104,6 +104,44 @@ Every release ships a `checksums.txt` you can verify a download against.
 - **Windows portable** — the button opens the release page; download the new zip and replace `nens.exe`.
 - **macOS / Linux** — the button opens the release page; download the new asset and repeat the install steps above.
 
+## Troubleshooting
+
+Everything Nens writes about itself is in one folder — **Settings → Open folder**, or `%AppData%\Nens`
+on Windows (paste it into the Explorer address bar):
+
+| File | What it holds |
+| --- | --- |
+| `nens.log` | Everything the app logs; the previous file rolls to `nens.log.1` at 4 MiB |
+| `nens-hang.txt` | Written when the window stops responding: every goroutine's stack at that moment |
+| `nens-crash.txt` | A fatal Go error's trace, when the app vanished instead of freezing |
+
+None of them carries a token, a kubeconfig credential or an object's contents, so they are safe to
+attach to an issue.
+
+### The window opens frozen, or never opens
+
+Each launch writes these lines in order. The last one in `nens.log` says how far it got:
+
+1. `nens starting` — with the Windows build and the `webview2` runtime version. `not installed` there
+   is the answer: install the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+2. `window and webview created`
+3. `page loaded`
+4. `frontend running` — the UI rendered.
+
+If the window then freezes, `the window stopped responding` follows within two minutes and points
+at `nens-hang.txt`; send both files.
+
+A GPU driver that hangs WebView2 looks exactly like this. To try without hardware acceleration,
+start Nens from PowerShell with:
+
+```powershell
+$env:NENS_DISABLE_GPU = '1'; & "$env:ProgramFiles\Nens\nens.exe"
+```
+
+For a per-user install the exe is in `$env:LOCALAPPDATA\Programs\Nens`; for the portable zip, wherever
+it was unzipped. `nens starting … gpu_disabled=true` in the log confirms it took effect. Add
+`$env:NENS_LOG_LEVEL = 'debug'` the same way for a more detailed log.
+
 ## Build from source
 
 Needs Go 1.25+, Node with pnpm, and the [Wails CLI](https://wails.io/docs/gettingstarted/installation).

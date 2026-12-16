@@ -35,11 +35,12 @@ type App struct {
 	helm        *HelmAPI
 	settings    *SettingsAPI
 	updates     *UpdateAPI
+	health      *HealthAPI
 
 	ctx context.Context
 }
 
-func New(version string) *App {
+func New(version string, liveness domain.Liveness) *App {
 	bus := event.NewBus()
 	store := config.NewStore()
 	loader := kubeconfig.NewLoader(store)
@@ -59,6 +60,7 @@ func New(version string) *App {
 		helm:        NewHelmAPI(helm.NewClient(registry)),
 		settings:    NewSettingsAPI(store, fonts.NewSource(), version),
 		updates:     NewUpdateAPI(update.NewFeed(version)),
+		health:      NewHealthAPI(liveness),
 	}
 }
 
@@ -76,6 +78,11 @@ func (a *App) Startup(ctx context.Context) {
 	a.forwards.bind(ctx)
 	a.settings.bind(ctx)
 	a.updates.bind(ctx)
+	a.health.bind(ctx)
+}
+
+func (a *App) DomReady(_ context.Context) {
+	a.health.domReady()
 }
 
 func (a *App) Shutdown(_ context.Context) {
@@ -96,5 +103,6 @@ func (a *App) Bindings() []any {
 		a.helm,
 		a.settings,
 		a.updates,
+		a.health,
 	}
 }

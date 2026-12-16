@@ -74,6 +74,12 @@ type HelmClient interface {
 	Uninstall(ref HelmRef) error
 }
 
+// Liveness hears from the frontend that its page is still running, so a window
+// that stops responding leaves a report instead of only a spinning cursor.
+type Liveness interface {
+	Beat()
+}
+
 type ResourceEditor interface {
 	Get(ctx context.Context, ref ResourceRef) (map[string]any, error)
 	Apply(ctx context.Context, ref ResourceRef, object map[string]any) (map[string]any, error)
