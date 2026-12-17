@@ -52,7 +52,10 @@ func main() {
 	// A GPU driver that hangs WebView2 freezes the window outright; this is the
 	// switch a user can flip without a new build.
 	gpuOff := os.Getenv(gpuEnv) == "1"
-	slog.Info("nens starting", append([]any{"version", current, "config", dir, "gpu_disabled", gpuOff}, health.Describe()...)...)
+	webviewLog := health.EnableWebviewLog(dir, gpuOff)
+	slog.Info("nens starting", append([]any{
+		"version", current, "config", dir, "gpu_disabled", gpuOff, "webview_log", webviewLog,
+	}, health.Describe()...)...)
 
 	// Before anything can dial a cluster: a kubeconfig may name a credential
 	// plugin, and a windowed process cannot see where those are installed.

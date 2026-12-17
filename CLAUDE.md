@@ -43,7 +43,7 @@ go test ./internal/...
 
 `go test ./internal/...` covers the adapters against fakes — the root package is excluded because its `//go:embed all:frontend/dist` cannot load before the frontend is built — a fake dynamic client for `internal/kube/resource`, an `httptest` API server for `internal/kube/cluster` and `internal/update`, temp dirs for `internal/kube/kubeconfig` and `internal/config` (`t.Setenv` keeps the real `~/.kube/config` and `%AppData%` out of them). See `docs/decisions/testing.md`. There are no frontend tests.
 
-`NENS_LOG_LEVEL=debug` raises both slog and Wails' own logger; the log is `%AppData%/Nens/nens.log`. Beside it, `nens-hang.txt` holds goroutine stacks when the page stops sending heartbeats and `nens-crash.txt` holds fatal Go traces; `NENS_DISABLE_GPU=1` turns off WebView2 hardware acceleration — see `decisions/logging.md`.
+`NENS_LOG_LEVEL=debug` raises both slog and Wails' own logger; the log is `%AppData%/Nens/nens.log`. Beside it, `nens-hang.txt` holds goroutine stacks when the page stops sending heartbeats and `nens-crash.txt` holds fatal Go traces; `NENS_DISABLE_GPU=1` turns off WebView2 hardware acceleration and `NENS_WEBVIEW_LOG=1` writes WebView2's own log to `webview2.log` — see `decisions/logging.md`. A Windows release exe has no console: never let a stderr write gate the file (`logging.fanout`).
 
 ## Architecture rules
 

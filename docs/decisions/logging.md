@@ -28,8 +28,8 @@ holding the file is the usual reason — the writer reopens and keeps appending 
 the line; an oversized log beats a missing one.
 
 A directory that cannot be written is not fatal either: the handler keeps stderr, says so once, and
-the app runs. `wails dev` prints to stderr regardless, which is why the file is a `MultiWriter` and
-stderr comes first — if the file write fails, the line has already reached the terminal.
+the app runs. `wails dev` prints to stderr as well, so every line goes to both — through `fanout`,
+not `io.MultiWriter` (see *A dead console starved the log* below).
 
 ### The webview logs into the same file
 
@@ -100,3 +100,30 @@ else in `main`, ahead of even the first log line.
 `NENS_DISABLE_GPU=1` starts WebView2 without hardware acceleration — a driver that hangs it
 produces exactly this symptom, and an environment variable is a switch a user can flip without a
 new build. `nens starting` records whether it was on.
+
+### A dead console starved the log
+
+The handler used to write through `io.MultiWriter(os.Stderr, file)`, and every Windows release build
+logged nothing: users who hit a freeze sent a `nens.log` of 0 bytes. A release exe is a GUI-subsystem
+program with no console, so each write to `os.Stderr` fails with *the handle is invalid* — and
+`io.MultiWriter` stops at the first writer that errors, so the file, second in the list, never saw a
+line. It only ever worked under `wails dev`, which has a terminal, and that is where it was tested.
+
+`fanout` writes the file first, carries on past a sink that fails, and reports success when any sink
+took the line. `TestADeadConsoleDoesNotStarveTheFile` closes the console before logging, and fails
+against the old `MultiWriter`. The lesson outlasts the bug: on Windows, a log that is not written to a
+file the app opened itself has not been written.
+
+### WebView2's own log is opt-in
+
+`NENS_WEBVIEW_LOG=1` starts WebView2 with `--enable-logging --v=1 --log-file=<dir>\webview2.log`,
+for what `nens.log` cannot see — a GPU process that died, a renderer an antivirus blocked. It is
+off by default because Chromium at `--v=1` is verbose, and nobody needs it until something is
+already wrong.
+
+Wails has no option for arbitrary browser arguments, so this goes through the runtime's
+`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` variable, set before `wails.Run`. That variable **replaces**
+the arguments Wails passes instead of adding to them, so `health.browserArgs` restates the ones
+Wails would have sent — `--disable-gpu` under `NENS_DISABLE_GPU`, and
+`--disable-features=msSmartScreenProtection` — and keeps anything the user had already set. A Wails
+upgrade that starts passing a new argument has to be mirrored there.

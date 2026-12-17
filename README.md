@@ -114,6 +114,10 @@ on Windows (paste it into the Explorer address bar):
 | `nens.log` | Everything the app logs; the previous file rolls to `nens.log.1` at 4 MiB |
 | `nens-hang.txt` | Written when the window stops responding: every goroutine's stack at that moment |
 | `nens-crash.txt` | A fatal Go error's trace, when the app vanished instead of freezing |
+| `webview2.log` | WebView2's own log — only when started with `NENS_WEBVIEW_LOG=1` (below) |
+
+Before 0.2.4 the Windows build wrote nothing to `nens.log` — the file existed and stayed at 0 KB.
+Update first if that is what you see.
 
 None of them carries a token, a kubeconfig credential or an object's contents, so they are safe to
 attach to an issue.
@@ -140,7 +144,13 @@ $env:NENS_DISABLE_GPU = '1'; & "$env:ProgramFiles\Nens\nens.exe"
 
 For a per-user install the exe is in `$env:LOCALAPPDATA\Programs\Nens`; for the portable zip, wherever
 it was unzipped. `nens starting … gpu_disabled=true` in the log confirms it took effect. Add
-`$env:NENS_LOG_LEVEL = 'debug'` the same way for a more detailed log.
+`$env:NENS_LOG_LEVEL = 'debug'` the same way for a more detailed log, and
+`$env:NENS_WEBVIEW_LOG = '1'` for WebView2's own log in `webview2.log`.
+
+Windows keeps its own record of a frozen window, with no change to Nens: **Event Viewer → Windows
+Logs → Application**, filtered to *Application Hang* (event 1002) and *Application Error* (event
+1000) for `nens.exe` or `msedgewebview2.exe`. A faulting module named there — often an antivirus or
+screen-overlay DLL — is usually the whole answer.
 
 ## Build from source
 

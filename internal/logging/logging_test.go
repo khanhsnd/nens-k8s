@@ -128,3 +128,25 @@ func TestDebugRaisesWailsToo(t *testing.T) {
 		t.Errorf("wails level = %v, want DEBUG so slog is the only filter", level)
 	}
 }
+
+// A windowed Windows exe has no console: every write to os.Stderr fails. The
+// file must still get the line — it is the only place the line can go.
+func TestADeadConsoleDoesNotStarveTheFile(t *testing.T) {
+	original := slog.Default()
+	t.Cleanup(func() { slog.SetDefault(original) })
+
+	dead, err := os.CreateTemp(t.TempDir(), "console")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = dead.Close() // writes now fail, like an invalid stderr handle
+
+	dir := t.TempDir()
+	stop := setup(dir, dead)
+	slog.Info("nens starting", "version", "0.2.3")
+	stop()
+
+	if line := written(t, dir); !strings.Contains(line, "nens starting") {
+		t.Errorf("log = %q, want the line despite the console failing", line)
+	}
+}

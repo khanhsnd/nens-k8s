@@ -11,11 +11,15 @@ import (
 const levelEnv = "NENS_LOG_LEVEL"
 
 func Setup(dir string) func() {
+	return setup(dir, os.Stderr)
+}
+
+func setup(dir string, console io.Writer) func() {
 	file, err := openLog(dir)
 
-	sink := io.Writer(os.Stderr)
+	sink := console
 	if err == nil {
-		sink = io.MultiWriter(os.Stderr, file)
+		sink = fanout{file, console}
 	}
 
 	slog.SetDefault(slog.New(slog.NewTextHandler(sink, &slog.HandlerOptions{Level: Level()})))
