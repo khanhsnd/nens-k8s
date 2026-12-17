@@ -1,9 +1,8 @@
 import { create } from 'zustand'
 import { EventsOn } from '@bindings/runtime/runtime'
-import type { ContainerTarget } from '@/features/containers/container.types'
 import { decodeBase64 } from '@/shared/lib/base64'
-import { resizeExec, sendExec, startExec, startNodeShell, stopExec } from './exec.api'
-import type { ExecChunk, ExecOptions } from './exec.types'
+import { resizeExec, sendExec, stopExec } from './exec.api'
+import type { ExecChunk } from './exec.types'
 
 export type ExecStatus = 'starting' | 'live' | 'ended'
 
@@ -23,16 +22,19 @@ const writers = new Map<string, { id: string; write: (bytes: Uint8Array) => void
 const attached = new Map<string, string>()
 let counter = 0
 
+/**
+ * How a session reaches its backend — a pod exec, a node shell or a local shell.
+ * The store only tracks the session; what it attaches to is the caller's.
+ */
+export type ShellStarter = (token: string, sink: (chunk: ExecChunk) => void) => Promise<void>
+
 type Attach = {
   id: string
-  clusterId: string
-  opts: ExecOptions
   write: (bytes: Uint8Array) => void
-  target?: ContainerTarget
-  node?: string
+  start: ShellStarter
 }
 
-export async function openShell({ id, clusterId, opts, write, target, node }: Attach) {
+export async function openShell({ id, write, start }: Attach) {
   detach(id)
 
   counter += 1
@@ -42,9 +44,7 @@ export async function openShell({ id, clusterId, opts, write, target, node }: At
   patch(id, { status: 'starting', error: null })
 
   try {
-    if (node) await startNodeShell(token, clusterId, node, opts, receive)
-    else if (target) await startExec(token, clusterId, target, opts, receive)
-    else throw new Error('nothing to attach to')
+    await start(token, receive)
 
     // A shell that already failed has published its done chunk by now.
     if (useShells.getState().sessions[id]?.status === 'starting') patch(id, { status: 'live' })

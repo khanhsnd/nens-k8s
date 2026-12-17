@@ -2,6 +2,7 @@ package kubeconfig
 
 import (
 	"cmp"
+	"fmt"
 	"log/slog"
 	"sort"
 	"strings"
@@ -104,4 +105,24 @@ func relaxInteractive(cfg *rest.Config, contextName string) {
 	cfg.ExecProvider.InteractiveMode = clientcmdapi.IfAvailableExecInteractiveMode
 	slog.Info("credential plugin asked for a terminal; running it without one",
 		"context", contextName, "command", cfg.ExecProvider.Command)
+}
+
+// ExportContext writes a kubeconfig holding only contextName, selected as the
+// current context. Minified rather than copied whole: a shell opened for one
+// cluster must not be one `kubectl config use-context` away from another, and
+// the user's own files are never rewritten.
+func (l *Loader) ExportContext(contextName string, path string) error {
+	cfg, err := l.rules().Load()
+	if err != nil {
+		return err
+	}
+	if _, ok := cfg.Contexts[contextName]; !ok {
+		return fmt.Errorf("context %q is not in any kubeconfig", contextName)
+	}
+
+	cfg.CurrentContext = contextName
+	if err := clientcmdapi.MinifyConfig(cfg); err != nil {
+		return err
+	}
+	return clientcmd.WriteToFile(*cfg, path)
 }

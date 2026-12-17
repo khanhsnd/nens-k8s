@@ -1,17 +1,26 @@
 import { create } from 'zustand'
 import type { ResourceRef } from '@/features/resources/resource.types'
 
-export type DockKind = 'logs' | 'shell'
-
-export type DockTool = {
+type DockBase = {
   id: string
-  kind: DockKind
   title: string
   subtitle: string
-  ref: ResourceRef
-  /** Set for a node shell: the terminal runs a privileged pod on this node. */
-  node?: string
 }
+
+export type DockTool = DockBase &
+  (
+    | { kind: 'logs'; ref: ResourceRef }
+    | {
+        kind: 'shell'
+        ref: ResourceRef
+        /** Set for a node shell: the terminal runs a privileged pod on this node. */
+        node?: string
+      }
+    /** A shell on this machine with KUBECONFIG set to one cluster — Lens's terminal. */
+    | { kind: 'local'; clusterId: string }
+  )
+
+export type DockKind = DockTool['kind']
 
 type DockState = {
   tools: DockTool[]
@@ -84,4 +93,29 @@ export function openNodeShellTool(ref: ResourceRef) {
     ref,
     node: ref.name,
   })
+}
+
+let localCount = 0
+
+/** Every call is a new shell, as Lens's "+" is: two terminals side by side is the point. */
+export function openLocalTerminal(clusterId: string, clusterName: string) {
+  localCount += 1
+  useDock.getState().open({
+    id: `local:${localCount}`,
+    kind: 'local',
+    title: localCount === 1 ? 'Terminal' : `Terminal ${localCount}`,
+    subtitle: clusterName,
+    clusterId,
+  })
+}
+
+/**
+ * The status bar's button: bring back a terminal for this cluster if one is open,
+ * otherwise start one.
+ */
+export function focusLocalTerminal(clusterId: string, clusterName: string) {
+  const { tools, activate } = useDock.getState()
+  const existing = tools.findLast((tool) => tool.kind === 'local' && tool.clusterId === clusterId)
+  if (existing) activate(existing.id)
+  else openLocalTerminal(clusterId, clusterName)
 }

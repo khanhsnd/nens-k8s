@@ -20,6 +20,12 @@ type KubeconfigFiles interface {
 	Remove(path string) error
 }
 
+// ContextExporter writes one context of the merged kubeconfig to its own file,
+// so a process Nens starts sees exactly the cluster it was opened for.
+type ContextExporter interface {
+	ExportContext(contextName string, path string) error
+}
+
 type SettingsStore interface {
 	Dir() (string, error)
 	Kubeconfigs() []string
@@ -104,6 +110,16 @@ type LogStreamer interface {
 type ExecRunner interface {
 	Start(token string, clusterID string, target ContainerTarget, opts ExecOptions) error
 	NodeShell(ctx context.Context, token string, clusterID string, node string, opts ExecOptions) error
+	Send(token string, data string) error
+	Resize(token string, cols uint16, rows uint16) error
+	Stop(token string) error
+}
+
+// LocalShell runs a shell on this machine with KUBECONFIG pointed at one
+// cluster — the terminal Lens opens from its status bar. It shares ExecChunk and
+// the exec:data topic with ExecRunner, so the frontend renders both alike.
+type LocalShell interface {
+	Start(ctx context.Context, token string, clusterID string, opts ExecOptions) error
 	Send(token string, data string) error
 	Resize(token string, cols uint16, rows uint16) error
 	Stop(token string) error

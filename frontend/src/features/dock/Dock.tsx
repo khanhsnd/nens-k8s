@@ -1,12 +1,27 @@
-import { Maximize2, Minimize2, ScrollText, SquareTerminal, X, type LucideIcon } from 'lucide-react'
+import {
+  Maximize2,
+  Minimize2,
+  Plus,
+  ScrollText,
+  SquareTerminal,
+  Terminal,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
+import { activeCluster, useClusters } from '@/features/clusters/cluster.store'
 import { LogPanel } from '@/features/logs/LogPanel'
+import { LocalTerminalPanel } from '@/features/terminal/LocalTerminalPanel'
 import { TerminalPanel } from '@/features/terminal/TerminalPanel'
 import { cn } from '@/shared/lib/cn'
 import { usePanelSize } from '@/shared/ui/panel.size'
 import { Resizer } from '@/shared/ui/Resizer'
-import { useDock, type DockKind, type DockTool } from './dock.store'
+import { openLocalTerminal, useDock, type DockKind, type DockTool } from './dock.store'
 
-const ICONS: Record<DockKind, LucideIcon> = { logs: ScrollText, shell: SquareTerminal }
+const ICONS: Record<DockKind, LucideIcon> = {
+  logs: ScrollText,
+  shell: SquareTerminal,
+  local: Terminal,
+}
 
 const BOUNDS = { initial: 340, min: 140, max: 1400 }
 
@@ -55,6 +70,7 @@ export function Dock() {
   const activate = useDock((state) => state.activate)
   const close = useDock((state) => state.close)
   const toggleMaximized = useDock((state) => state.toggleMaximized)
+  const cluster = useClusters(activeCluster)
 
   const [height, setHeight] = usePanelSize('dock', BOUNDS)
 
@@ -81,6 +97,16 @@ export function Dock() {
           />
         ))}
 
+        {cluster && (
+          <button
+            onClick={() => openLocalTerminal(cluster.id, cluster.name)}
+            title={`New terminal for ${cluster.name}`}
+            className="grid size-6 shrink-0 place-items-center rounded text-muted transition-colors hover:bg-raised hover:text-text"
+          >
+            <Plus className="size-3.5" />
+          </button>
+        )}
+
         <button
           onClick={toggleMaximized}
           title={maximized ? 'Restore the panel' : 'Maximise the panel'}
@@ -98,6 +124,7 @@ export function Dock() {
         >
           {tool.kind === 'logs' && <LogPanel target={tool.ref} />}
           {tool.kind === 'shell' && <TerminalPanel target={tool.ref} node={tool.node} />}
+          {tool.kind === 'local' && <LocalTerminalPanel id={tool.id} clusterId={tool.clusterId} />}
         </div>
       ))}
     </section>

@@ -1,9 +1,11 @@
 package kubeconfig
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"k8s.io/client-go/tools/clientcmd"
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
 )
 
@@ -112,5 +114,37 @@ func TestRESTConfigLeavesOtherInteractiveModesAlone(t *testing.T) {
 	}
 	if got := cfg.ExecProvider.InteractiveMode; got != clientcmdapi.NeverExecInteractiveMode {
 		t.Fatalf("interactive mode = %q, want Never", got)
+	}
+}
+
+func TestExportContextWritesOnlyThatContext(t *testing.T) {
+	loader, _ := newLoader(t)
+
+	if _, err := loader.Import(sample); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loader.Import(execContext); err != nil {
+		t.Fatal(err)
+	}
+
+	path := filepath.Join(t.TempDir(), "shell.yaml")
+	if err := loader.ExportContext("Needs Login", path); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := clientcmd.LoadFromFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.CurrentContext != "Needs Login" {
+		t.Errorf("current-context = %q", cfg.CurrentContext)
+	}
+	if len(cfg.Contexts) != 1 || len(cfg.Clusters) != 1 || len(cfg.AuthInfos) != 1 {
+		t.Errorf("export kept other entries: %d contexts, %d clusters, %d users",
+			len(cfg.Contexts), len(cfg.Clusters), len(cfg.AuthInfos))
+	}
+
+	if err := loader.ExportContext("missing", path); err == nil {
+		t.Error("exported a context that does not exist")
 	}
 }

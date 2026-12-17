@@ -75,3 +75,23 @@ the session's cleanup. Exposing "create a debug pod" to the frontend was the obv
 leaks pods: the frontend would own the delete, and a closed window, a reload or a failed attach would
 each leave a privileged pod behind. The container itself only sleeps — the shell enters the host's
 namespaces through PID 1 — so the image needs nothing but `nsenter`.
+
+### The local terminal is a separate port, with its own single-context kubeconfig
+
+The status bar's **Terminal** button (and Ctrl/⌘+`, and the dock's `+`) opens a shell on this
+machine, as Lens does. It is `domain.LocalShell`, implemented by `exec.Local` and bound as
+`LocalShellAPI` — not more methods on `ExecRunner`, because nothing about it is an API-server
+stream: no connection, no SPDY, no size queue. It lives in `internal/kube/exec` only to reuse
+`exec.sink`, and it publishes the same `ExecChunk` on `exec:data`, so the frontend's session store
+and xterm hook (`useXterm`) serve pod, node and local shells alike. `exec.api.ts` remembers which
+tokens are local so `Send`/`Resize`/`Stop` reach the right binding.
+
+`KUBECONFIG` points at a temp file written by `Loader.ExportContext`: the merged config, minified
+to the one context, with that context current. Pointing at the user's own files would make the
+shell act on whatever *their* current-context is, and `kubectl config use-context` in the shell
+would rewrite their file. The temp file is deleted when the shell ends.
+
+The PTY is `aymanbagabas/go-pty` — ConPTY on Windows, `/dev/ptmx` elsewhere. Its Unix slave end
+stays open in our process, so the reader never sees EOF when the shell exits: `run` waits for the
+process, gives the reader `drainGrace` to flush the last output, then closes the PTY to unblock it.
+A shell's exit status is never reported as a session error — it is just the last command's.

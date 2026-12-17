@@ -31,6 +31,7 @@ type App struct {
 	containers  *ContainerAPI
 	logs        *LogAPI
 	shells      *ExecAPI
+	localShells *LocalShellAPI
 	forwards    *PortForwardAPI
 	helm        *HelmAPI
 	settings    *SettingsAPI
@@ -56,6 +57,7 @@ func New(version string, liveness domain.Liveness) *App {
 		containers:  NewContainerAPI(pods.NewResolver(registry)),
 		logs:        NewLogAPI(logs.NewStreamer(registry, bus)),
 		shells:      NewExecAPI(exec.NewRunner(registry, bus)),
+		localShells: NewLocalShellAPI(exec.NewLocal(loader, bus)),
 		forwards:    NewPortForwardAPI(forward.NewRegistry(registry, bus, store)),
 		helm:        NewHelmAPI(helm.NewClient(registry)),
 		settings:    NewSettingsAPI(store, fonts.NewSource(), version),
@@ -75,6 +77,7 @@ func (a *App) Startup(ctx context.Context) {
 	a.containers.bind(ctx)
 	a.logs.bind(ctx)
 	a.shells.bind(ctx)
+	a.localShells.bind(ctx)
 	a.forwards.bind(ctx)
 	a.settings.bind(ctx)
 	a.updates.bind(ctx)
@@ -99,6 +102,7 @@ func (a *App) Bindings() []any {
 		a.containers,
 		a.logs,
 		a.shells,
+		a.localShells,
 		a.forwards,
 		a.helm,
 		a.settings,
