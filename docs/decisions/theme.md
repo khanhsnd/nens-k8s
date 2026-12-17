@@ -46,3 +46,24 @@ because those are what the number actually costs.
 They are not `ok`/`warn`/`danger` under another name and must not be folded into them: a logger asks
 for "cyan" meaning cyan. They keep their identity and only move far enough to clear 4.6:1 — a code
 that already passes is left exactly as it was. See [logs.md](logs.md) for how a line reaches them.
+
+### Dark is charcoal, not black, and holds lower targets than light
+
+Dark first shipped at near-black (`base` `#0a0c10`) with `text` at 16:1 on it. Users called it
+glaring: the problem was the ratio itself — light grey text on almost-black halates, and the eye reads
+the gap as harshness long before it reads it as legibility. The backgrounds moved to a charcoal ramp
+like Lens's (`#1b1e23` → `#30363e`, each a small step up), and on those 12:1 is no longer reachable
+without white text, which would bring the glare back. So the dark theme holds its own targets:
+
+| Token | Light | Dark |
+| --- | --- | --- |
+| `text` | 12:1 | 9:1 |
+| `muted` | 7.5:1 | 6:1 |
+| `faint`, status, `ansi-*` | 5:1 / 4.6:1 | 4.6:1 |
+
+9:1 is still well past AAA's 7:1 for body copy. The method is unchanged — the same solve against all
+four backgrounds — and only the colours that failed moved (`danger`, `info`, `ansi-black`,
+`ansi-red`); the rest of the ANSI set and `accent`/`ok`/`warn` pass as they were. `accent-dim` was
+lifted with the backgrounds and set so `accent` text on it still clears 4.6:1. Do not push `text`
+back up to answer a "too dim" complaint without re-reading this: that is the direction the glare came
+from.

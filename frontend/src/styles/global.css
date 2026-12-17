@@ -96,27 +96,31 @@
 }
 
 .dark {
-  --color-base: #0a0c10;
-  --color-surface: #0f1218;
-  --color-raised: #151a21;
-  --color-overlay: #1b212a;
-  --color-line: #1a202a;
-  --color-line-strong: #28303d;
+  /* Native controls (the grid's checkboxes, date inputs) follow this, not the
+     palette: without it every unchecked box is a white square on charcoal. */
+  color-scheme: dark;
 
-  --color-text: #e6ebf2;
-  --color-muted: #a9b2be;
-  --color-faint: #8590a0;
+  --color-base: #1b1e23;
+  --color-surface: #21252b;
+  --color-raised: #292e35;
+  --color-overlay: #30363e;
+  --color-line: #262a30;
+  --color-line-strong: #32383f;
+
+  --color-text: #d6dfea;
+  --color-muted: #aeb7c2;
+  --color-faint: #96a0ad;
 
   --color-accent: #4da3ff;
-  --color-accent-dim: #132a43;
+  --color-accent-dim: #1d3550;
 
   --color-ok: #3ddc97;
   --color-warn: #f5b544;
-  --color-danger: #ff5f6d;
-  --color-info: #7c8cff;
+  --color-danger: #ff727e;
+  --color-info: #8997ff;
 
-  --color-ansi-black: #6f7c90;
-  --color-ansi-red: #ff5f6d;
+  --color-ansi-black: #96a0ae;
+  --color-ansi-red: #ff727e;
   --color-ansi-green: #3ddc97;
   --color-ansi-yellow: #f5b544;
   --color-ansi-blue: #4da3ff;
