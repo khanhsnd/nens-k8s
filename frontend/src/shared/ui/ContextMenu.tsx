@@ -1,10 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Check } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 export type MenuAction = {
   label: string
   disabled?: boolean
   /** Draws a separator above this action. */
   separated?: boolean
+  /** A choice among several: ticked when true, and a column is kept for the tick. */
+  checked?: boolean
+  /** Drawn before the label, such as a color swatch. */
+  icon?: ReactNode
   onSelect: () => void
 }
 
@@ -60,6 +65,9 @@ export function ContextMenu({
     }
   }, [onClose])
 
+  // One menu, one alignment: if any row can be ticked, every row keeps the column.
+  const ticks = actions.some((action) => action.checked !== undefined)
+
   return (
     <div
       ref={ref}
@@ -71,14 +79,21 @@ export function ContextMenu({
         <div key={action.label}>
           {action.separated && <div className="my-1 h-px bg-line" />}
           <button
-            role="menuitem"
+            role={action.checked === undefined ? 'menuitem' : 'menuitemradio'}
+            aria-checked={action.checked}
             disabled={action.disabled}
             onClick={() => {
               action.onSelect()
               onClose()
             }}
-            className="w-full rounded px-2 py-1.5 text-left text-muted transition-colors hover:bg-raised hover:text-text disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted"
+            className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-muted transition-colors hover:bg-raised hover:text-text disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted"
           >
+            {ticks && (
+              <span className="grid size-3.5 shrink-0 place-items-center">
+                {action.checked && <Check className="size-3.5 text-accent" />}
+              </span>
+            )}
+            {action.icon}
             {action.label}
           </button>
         </div>

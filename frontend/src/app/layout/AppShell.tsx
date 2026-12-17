@@ -8,6 +8,7 @@ import { clusterResources, useDiscovery } from '@/features/discovery/discovery.s
 import { Dock } from '@/features/dock/Dock'
 import { useDock } from '@/features/dock/dock.store'
 import { HelmView } from '@/features/helm/HelmView'
+import { Hotbar } from '@/features/hotbar/Hotbar'
 import { subscribeLogEvents } from '@/features/logs/log.store'
 import { useMetrics } from '@/features/metrics/metrics.store'
 import { useUsage, withUsage } from '@/features/metrics/usage'
@@ -159,6 +160,7 @@ export function AppShell() {
   return (
     <div className="flex h-full flex-col">
       <div className={cn('flex min-h-0 flex-1', dockMaximized && 'hidden')}>
+        <Hotbar />
         <Sidebar />
 
         <main className="flex min-w-0 flex-1 flex-col">

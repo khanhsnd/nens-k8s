@@ -34,4 +34,27 @@ export const FIXTURE_CLUSTERS: Cluster[] = [
     version: 'v1.32.0',
     error: '',
   },
+  // Two names that share their first word — the case the hotbar's letters exist for.
+  {
+    id: 'fim-dev',
+    name: 'fim-dev',
+    context: 'fim-dev',
+    server: 'https://fim-dev.example.internal:6443',
+    user: 'khanh',
+    namespace: 'default',
+    phase: 'disconnected',
+    version: 'v1.31.2',
+    error: '',
+  },
+  {
+    id: 'fim-prod',
+    name: 'fim-prod',
+    context: 'arn:aws:eks:ap-southeast-1:123456789012:cluster/fim-prod',
+    server: 'https://4f1c.gr7.ap-southeast-1.eks.amazonaws.com',
+    user: 'khanh',
+    namespace: 'default',
+    phase: 'error',
+    version: 'v1.31.2',
+    error: 'getting credentials: exec: executable aws not found',
+  },
 ]

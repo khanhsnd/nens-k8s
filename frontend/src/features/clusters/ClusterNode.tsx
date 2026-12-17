@@ -1,21 +1,25 @@
-import { ChevronRight, Plug, RefreshCw, Settings2, Unplug, type LucideIcon } from 'lucide-react'
+import {
+  ChevronRight,
+  Pin,
+  PinOff,
+  Plug,
+  RefreshCw,
+  Settings2,
+  Unplug,
+  type LucideIcon,
+} from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useDiscovery } from '@/features/discovery/discovery.store'
+import { isPinned, useHotbar } from '@/features/hotbar/hotbar.store'
 import { useNav } from '@/features/navigation/nav.store'
 import { cn } from '@/shared/lib/cn'
-import { Dot, type Tone } from '@/shared/ui/Badge'
+import { Dot } from '@/shared/ui/Badge'
 import { ErrorText } from '@/shared/ui/ErrorText'
 import { Tooltip } from '@/shared/ui/Tooltip'
 import { useClusters } from './cluster.store'
 import { ClusterSettingsDialog } from './ClusterSettingsDialog'
-import type { Cluster, ClusterPhase } from './cluster.types'
-
-const PHASE: Record<ClusterPhase, { tone: Tone; label: string }> = {
-  connected: { tone: 'ok', label: 'connected' },
-  connecting: { tone: 'warn', label: 'connecting…' },
-  error: { tone: 'danger', label: 'failed to connect' },
-  disconnected: { tone: 'neutral', label: 'not connected' },
-}
+import { PHASE } from './cluster.phase'
+import type { Cluster } from './cluster.types'
 
 function initials(name: string) {
   return name
@@ -62,6 +66,9 @@ export function ClusterNode({ cluster, children }: { cluster: Cluster; children:
   const collapsed = useNav((s) => s.collapsedCluster === cluster.id)
   const toggleCluster = useNav((s) => s.toggleCluster)
   const [settings, setSettings] = useState(false)
+  const pinned = useHotbar((s) => isPinned(s, cluster.id))
+  const pin = useHotbar((s) => s.pin)
+  const unpin = useHotbar((s) => s.unpin)
 
   const active = cluster.id === activeId
   const open = active && !collapsed
@@ -142,6 +149,11 @@ export function ClusterNode({ cluster, children }: { cluster: Cluster; children:
               onClick={() => void rediscover(cluster.id)}
             />
           )}
+          <RowAction
+            icon={pinned ? PinOff : Pin}
+            label={pinned ? 'Remove from hotbar' : 'Pin to hotbar'}
+            onClick={() => (pinned ? unpin(cluster.id) : pin(cluster.id))}
+          />
           <RowAction icon={Settings2} label="Cluster settings" onClick={() => setSettings(true)} />
         </div>
       </div>

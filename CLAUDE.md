@@ -93,6 +93,7 @@ Clusters come from `clientcmd`'s default loading rules **plus** the paths in `co
 - `features/updates` is a section of the settings dialog rather than a view, and it never polls: it checks when the dialog opens and when the user asks. A build that reports `dev` — which is what the browser preview looks like — makes no network call at all. `canInstall` comes from the backend (`runtime.GOOS`), so the view never branches on the platform itself: Windows offers **Install and restart**, macOS and Linux offer the release page.
 - `metrics.k8s.io` cannot be watched, so `features/metrics` polls it every 30s and only while something on screen shows usage. Usage is attached to a row on its way to the table (`usage.ts`), never merged into the informer cache — see `decisions/metrics.md`.
 - Panels resize through `shared/ui/Resizer.tsx` and remember their size in `shared/ui/panel.size.ts`. Never hand-roll a drag handle.
+- `features/hotbar` is the Lens-style strip left of the sidebar: pinned clusters as colored tiles, click or Ctrl/⌘+1…9 to switch (and connect), drag to reorder, right-click for color and unpin. It adds to the tree, never replaces it — see `decisions/clusters.md` for why the old rail was removed and what is different now.
 - Sidebar tree is `features/navigation/nav.tree.ts`: the curated sections of `nav.model.ts` filtered to what the connected cluster serves, plus one section per custom API group. `features/discovery` owns the served API surface, loaded once per connection like the forward registry's restore.
 
 ## Performance budget

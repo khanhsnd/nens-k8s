@@ -152,3 +152,38 @@ app that logs into production because it was left open.
 The cost: switching to a different cluster while a tab is open leaves that tab empty until a leaf is
 pressed. That follows from the rule above rather than being an oversight, and the fix if it grates is
 to have `activate` call `ensure` when a tab is already open — which is a different rule, not a bug fix.
+
+### The hotbar is back, and it is not the rail that was removed
+
+The icon rail went because its tiles were the only way to tell clusters apart, and two-letter
+avatars cannot do that alone. The hotbar (`features/hotbar`) brings back a Lens-style strip at the
+window's left edge without reintroducing that failure, because it is an addition to the tree rather
+than a replacement for it:
+
+- **The tree stays the place to read names.** The hotbar is for the handful of clusters someone flips
+  between; the full list, with full names, is still beside it.
+- **Letters are first word + last word**, not the first two words: `fim-dev` and `fim-prod` read
+  `FD`/`FP`, where the old rail drew `FI` twice. An EKS ARN drops everything up to `cluster/`, so a
+  context named by its ARN reads from the cluster's own name instead of `AE`.
+- **Color is a second signal**, chosen per cluster from the right-click menu and otherwise derived
+  from a hash of the id, so it is stable without being stored. Red is never picked automatically: a
+  red tile should mean the user marked it, usually production.
+- **The tooltip is a card**, not a name: display name, context (when renamed), server, phase and the
+  shortcut — the details a switch is checked against.
+
+Clicking a tile, or Ctrl/⌘+1…9, is `activate` **plus** `ensure`. The tree only selects, because
+reading a name there must not open a session against production; the hotbar is used with tabs
+already open, which become that cluster's views the moment it switches, so leaving it disconnected
+would only put a Connect button between the user and what they asked to see.
+
+`pinned` is `null` until the user first arranges the bar, and `null` means every cluster: an empty
+strip on first launch explains nothing. The first pin, unpin or drag materializes the list from the
+clusters on screen. A pin whose context has disappeared is skipped, not deleted, so a kubeconfig
+that comes back brings its tile back. Order and colors are frontend preferences, so they live in
+`localStorage` under `nens:hotbar`, beside the theme and panel sizes.
+
+`ContextMenu` gained `checked` and `icon` for the color choice. Rows reserve the tick column only
+when some row in that menu can be ticked, so the tab bar's menu looks exactly as it did.
+
+`PHASE` moved to `features/clusters/cluster.phase.ts` so the tree row and the hotbar tile cannot
+disagree about what a phase looks like.
