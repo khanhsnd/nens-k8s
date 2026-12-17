@@ -116,7 +116,7 @@ on Windows (paste it into the Explorer address bar):
 | `nens-crash.txt` | A fatal Go error's trace, when the app vanished instead of freezing |
 | `webview2.log` | WebView2's own log — only when started with `NENS_WEBVIEW_LOG=1` (below) |
 
-Before 0.2.4 the Windows build wrote nothing to `nens.log` — the file existed and stayed at 0 KB.
+Up to 0.2.5 the Windows build wrote nothing to `nens.log` — the file existed and stayed at 0 KB.
 Update first if that is what you see.
 
 None of them carries a token, a kubeconfig credential or an object's contents, so they are safe to
