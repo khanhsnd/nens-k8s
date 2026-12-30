@@ -1,7 +1,8 @@
 import type { Terminal } from '@xterm/xterm'
 import { Copy, Eraser, RefreshCw } from 'lucide-react'
-import type { ReactNode, RefObject } from 'react'
-import { copyText } from '@/shared/lib/clipboard'
+import { useCallback, useState, type ReactNode, type RefObject } from 'react'
+import { copyText, readText } from '@/shared/lib/clipboard'
+import { ContextMenu } from '@/shared/ui/ContextMenu'
 import type { ExecSession } from './terminal.store'
 
 export function Choice({
@@ -70,6 +71,16 @@ export function TerminalFrame({
   failed?: string | null
   onReconnect: () => void
 }) {
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  const closeMenu = useCallback(() => setMenu(null), [])
+
+  const copy = () => void copyText(term.current?.getSelection() ?? '')
+  const paste = async () => {
+    const text = await readText()
+    term.current?.paste(text)
+    term.current?.focus()
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-base">
       <div className="flex shrink-0 items-center gap-1 border-b border-line px-2 py-1.5">
@@ -78,11 +89,7 @@ export function TerminalFrame({
         <span className="ml-auto flex items-center gap-1">
           <Action icon={RefreshCw} title="Reconnect" onClick={onReconnect} />
           <Action icon={Eraser} title="Clear the screen" onClick={() => term.current?.clear()} />
-          <Action
-            icon={Copy}
-            title="Copy the selection"
-            onClick={() => void copyText(term.current?.getSelection() ?? '')}
-          />
+          <Action icon={Copy} title="Copy the selection" onClick={copy} />
         </span>
       </div>
 
@@ -92,7 +99,24 @@ export function TerminalFrame({
         </div>
       )}
 
-      <div ref={host} className="min-h-0 flex-1 overflow-hidden px-2 py-1" />
+      <div
+        ref={host}
+        onContextMenu={(event) => {
+          event.preventDefault()
+          setMenu({ x: event.clientX, y: event.clientY })
+        }}
+        className="min-h-0 flex-1 overflow-hidden px-2 py-1"
+      />
+      {menu && (
+        <ContextMenu
+          at={menu}
+          actions={[
+            { label: 'Copy', disabled: !term.current?.hasSelection(), onSelect: copy },
+            { label: 'Paste', onSelect: () => void paste() },
+          ]}
+          onClose={closeMenu}
+        />
+      )}
 
       <div className="flex shrink-0 items-center gap-3 border-t border-line bg-surface px-3 py-1 text-xs text-faint">
         <span className="truncate font-mono">{location}</span>

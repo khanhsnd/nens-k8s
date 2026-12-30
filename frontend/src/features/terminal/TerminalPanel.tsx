@@ -9,6 +9,8 @@ import { closeShell, openShell, useShells } from './terminal.store'
 import { Choice, TerminalFrame } from './TerminalParts'
 import { useXterm } from './useXterm'
 
+const SHELL_OPTIONS = SHELLS.map((item) => [item.id, item.label] as const)
+
 /** The first running app container is what a shell almost always wants. */
 function defaultContainer(targets: ContainerTarget[]): string {
   const running = targets.find((item) => item.role === 'app' && item.state === 'running')
@@ -23,7 +25,7 @@ export function TerminalPanel({ target, node }: { target: ResourceRef; node?: st
   const [targets, setTargets] = useState<ContainerTarget[] | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [container, setContainer] = useState('')
-  const [shell, setShell] = useState(SHELLS[0][0])
+  const [shell, setShell] = useState(SHELLS[0])
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => () => closeShell(id), [id])
@@ -58,7 +60,7 @@ export function TerminalPanel({ target, node }: { target: ResourceRef; node?: st
     if (!terminal || (!node && !chosen)) return
 
     const opts = {
-      command: node ? [] : [shell],
+      command: node ? [] : shell.command,
       tty: true,
       cols: terminal.cols,
       rows: terminal.rows,
@@ -96,14 +98,21 @@ export function TerminalPanel({ target, node }: { target: ResourceRef; node?: st
           {node ? (
             <span className="font-mono text-xs text-muted">node/{node}</span>
           ) : (
-            <Choice
-              value={container}
-              options={containers}
-              title="Container to attach to"
-              onChange={setContainer}
-            />
+            <>
+              <Choice
+                value={container}
+                options={containers}
+                title="Container to attach to"
+                onChange={setContainer}
+              />
+              <Choice
+                value={shell.id}
+                options={SHELL_OPTIONS}
+                title="Shell to run"
+                onChange={(id) => setShell(SHELLS.find((item) => item.id === id) ?? SHELLS[0])}
+              />
+            </>
           )}
-          <Choice value={shell} options={SHELLS} title="Shell to run" onChange={setShell} />
         </>
       }
     />

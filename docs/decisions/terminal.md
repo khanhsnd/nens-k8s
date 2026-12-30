@@ -70,7 +70,7 @@ a fake executor. Nothing in the exec package needs an API server to be covered.
 ### The node shell is one call that owns the pod
 
 `NodeShell(token, cluster, node, opts)` creates the privileged pod, waits for Running, attaches
-`nsenter --target 1 --mount --uts --ipc --net --pid -- sh -l`, and registers the pod's deletion as
+`nsenter --target 1 --mount --uts --ipc --net --pid` into a login shell, and registers the pod's deletion as
 the session's cleanup. Exposing "create a debug pod" to the frontend was the obvious alternative and
 leaks pods: the frontend would own the delete, and a closed window, a reload or a failed attach would
 each leave a privileged pod behind. The container itself only sleeps — the shell enters the host's
@@ -95,3 +95,21 @@ The PTY is `aymanbagabas/go-pty` — ConPTY on Windows, `/dev/ptmx` elsewhere. I
 stays open in our process, so the reader never sees EOF when the shell exits: `run` waits for the
 process, gives the reader `drainGrace` to flush the last output, then closes the PTY to unblock it.
 A shell's exit status is never reported as a session error — it is just the last command's.
+
+### bash is the default, with sh behind it
+
+Exec takes one command and fails outright when the binary is missing, and Alpine and busybox images
+have no bash. So the default runs `sh -c 'command -v bash … && exec bash; exec sh'` rather than
+`bash`, and its label says "bash (or sh)". `exec` keeps the shell from sitting under a leftover `sh`.
+The node shell picks the same way; it has no picker, because its command is the backend's.
+
+### Paste: Ctrl+V is handed back to the webview, and right-click has its own menu
+
+xterm turns Ctrl+V into `^V` and cancels the keydown, so on Windows no paste event ever fired — only
+Ctrl+Shift+V worked. The key handler now declines Ctrl+V on Windows and the native paste event reaches
+xterm, which keeps bracketed paste and needs no clipboard permission. The price is `^V` itself
+(quoted-insert, vim's visual block — Ctrl+Q there), as in Windows Terminal; other platforms keep it.
+
+Wails disables the webview's context menu in release builds, so right-click did nothing either. The
+menu is ours (`ContextMenu`), and it reads the clipboard through Wails' `ClipboardGetText` because
+`navigator.clipboard.readText` can raise a permission prompt.

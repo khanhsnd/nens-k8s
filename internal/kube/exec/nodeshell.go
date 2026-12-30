@@ -23,11 +23,14 @@ const (
 	removeTimeout      = 15 * time.Second
 )
 
+// bash when the node has it, sh on the minimal distributions that do not.
+const nodeShellLogin = "command -v bash >/dev/null 2>&1 && exec bash -l; exec sh -l"
+
 // The container only has to exist and be privileged; the shell itself enters the
 // host's namespaces through PID 1.
 var (
 	nodeShellIdle    = []string{"sleep", "infinity"}
-	nodeShellCommand = []string{"nsenter", "--target", "1", "--mount", "--uts", "--ipc", "--net", "--pid", "--", "sh", "-l"}
+	nodeShellCommand = []string{"nsenter", "--target", "1", "--mount", "--uts", "--ipc", "--net", "--pid", "--", "sh", "-c", nodeShellLogin}
 )
 
 // NodeShell runs a privileged pod on the node and attaches to it, so a node gets

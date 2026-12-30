@@ -1,3 +1,5 @@
+import { ClipboardGetText } from '@bindings/runtime/runtime'
+
 export async function copyText(text: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(text)
@@ -11,5 +13,14 @@ export async function copyText(text: string): Promise<void> {
     area.select()
     document.execCommand('copy')
     area.remove()
+  }
+}
+
+/** Through Wails first: the webview may ask for permission before a page reads the clipboard. */
+export async function readText(): Promise<string> {
+  try {
+    return await ClipboardGetText()
+  } catch {
+    return navigator.clipboard.readText()
   }
 }

@@ -6,6 +6,19 @@ import { useTheme } from '@/features/theme/theme.store'
 import { resizeShell, sendInput } from './terminal.store'
 
 const SCROLLBACK = 5000
+const WINDOWS = /Win/.test(navigator.userAgent)
+
+/** Ctrl+V as Windows means it. Elsewhere it stays the shell's own quoted-insert. */
+function isPaste(event: KeyboardEvent): boolean {
+  return (
+    WINDOWS &&
+    event.code === 'KeyV' &&
+    event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey &&
+    !event.metaKey
+  )
+}
 
 function token(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
@@ -68,6 +81,9 @@ export function useXterm(id: string): {
     fitter.current = fit
     terminal.loadAddon(fit)
     terminal.open(host.current!)
+    // xterm would send ^V and cancel the event; left alone, the webview fires the
+    // paste event xterm already handles.
+    terminal.attachCustomKeyEventHandler((event) => !isPaste(event))
     terminal.onData((data) => sendInput(id, data))
     term.current = terminal
 
