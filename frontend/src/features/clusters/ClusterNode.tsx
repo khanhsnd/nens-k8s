@@ -10,25 +10,19 @@ import {
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useDiscovery } from '@/features/discovery/discovery.store'
+import { ClusterTile } from '@/features/hotbar/ClusterTile'
 import { isPinned, useHotbar } from '@/features/hotbar/hotbar.store'
 import { useNav } from '@/features/navigation/nav.store'
 import { cn } from '@/shared/lib/cn'
 import { Dot } from '@/shared/ui/Badge'
 import { ErrorText } from '@/shared/ui/ErrorText'
+import { IconButton } from '@/shared/ui/IconButton'
 import { Tooltip } from '@/shared/ui/Tooltip'
 import { useClusters } from './cluster.store'
 import { ClusterSettingsDialog } from './ClusterSettingsDialog'
 import { PHASE } from './cluster.phase'
 import type { Cluster } from './cluster.types'
-
-function initials(name: string) {
-  return name
-    .split(/[-_.\s]/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join('')
-}
+import { ProductionTag } from './ProductionTag'
 
 function RowAction({
   icon: Icon,
@@ -40,15 +34,14 @@ function RowAction({
   onClick: () => void
 }) {
   return (
-    <Tooltip label={label} side="top">
-      <button
-        aria-label={label}
-        onClick={onClick}
-        className="grid size-6 place-items-center rounded text-faint transition-colors hover:bg-overlay hover:text-text"
-      >
-        <Icon className="size-3.5" />
-      </button>
-    </Tooltip>
+    <IconButton
+      label={label}
+      side="top"
+      onClick={onClick}
+      className="grid size-6 place-items-center rounded text-faint transition-colors hover:bg-overlay hover:text-text"
+    >
+      <Icon className="size-3.5" />
+    </IconButton>
   )
 }
 
@@ -105,14 +98,7 @@ export function ClusterNode({ cluster, children }: { cluster: Cluster; children:
             )}
           />
 
-          <span
-            className={cn(
-              'grid size-6 shrink-0 place-items-center rounded-md text-2xs font-semibold',
-              active ? 'bg-accent text-base' : 'bg-raised text-muted group-hover:bg-overlay',
-            )}
-          >
-            {initials(cluster.name)}
-          </span>
+          <ClusterTile cluster={cluster} />
 
           <span
             title={cluster.name}
@@ -123,6 +109,8 @@ export function ClusterNode({ cluster, children }: { cluster: Cluster; children:
           >
             {cluster.name}
           </span>
+
+          <ProductionTag name={cluster.name} />
 
           {cluster.phase === 'connected' && cluster.version && (
             <span className="shrink-0 text-2xs text-faint">{cluster.version}</span>

@@ -1,5 +1,7 @@
 import { Plus, Search, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { cn } from '@/shared/lib/cn'
+import { TINTS } from '@/shared/ui/Badge'
 import { DataGrid } from '@/shared/ui/DataGrid'
 import { BulkDeleteDialog } from './BulkDeleteDialog'
 import { CreateDialog } from './CreateDialog'
@@ -7,6 +9,13 @@ import { canCreate, type Kind } from './kinds'
 import { useNamespaceFilter } from './namespace.store'
 import { NamespaceFilter } from './NamespaceFilter'
 import type { K8sObject } from './resource.types'
+
+const TROUBLE = [
+  { tone: 'danger', label: 'failing' },
+  { tone: 'warn', label: 'pending' },
+] as const
+
+type Trouble = (typeof TROUBLE)[number]['tone']
 
 export function ResourceTable({
   kind,
@@ -38,7 +47,8 @@ export function ResourceTable({
     [rows],
   )
 
-  const visible = useMemo(() => {
+  const [trouble, setTrouble] = useState<Trouble | null>(null)
+  const matched = useMemo(() => {
     const needle = query.trim().toLowerCase()
     // The filter belongs to the cluster, so it is set from any table — but a
     // cluster-scoped kind has no namespace to match, and applying it there empties
@@ -53,6 +63,20 @@ export function ResourceTable({
     )
   }, [rows, chosen, query, kind])
 
+  const counts = useMemo(() => {
+    const found = { danger: 0, warn: 0 }
+    for (const row of kind.health ? matched : []) {
+      const tone = kind.health!(row)
+      if (tone === 'danger' || tone === 'warn') found[tone] += 1
+    }
+    return found
+  }, [matched, kind])
+
+  const visible = useMemo(
+    () => (trouble && kind.health ? matched.filter((row) => kind.health!(row) === trouble) : matched),
+    [matched, trouble, kind],
+  )
+
   // Rows can be deleted or filtered away under a tick, so what is acted on is
   // always the intersection with what is on screen.
   const targets = useMemo(
@@ -63,13 +87,13 @@ export function ResourceTable({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line bg-surface px-3">
-        <div className="relative">
+        <div className="relative w-64 min-w-28 shrink">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-faint" />
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={`Filter ${kind.id}`}
-            className="w-64 rounded-md border border-line bg-base py-1.5 pl-8 pr-2.5 text-sm text-text outline-none placeholder:text-faint focus:border-accent/60"
+            className="w-full rounded-md border border-line bg-base py-1.5 pl-8 pr-2.5 text-sm text-text outline-none placeholder:text-faint focus:border-accent/60"
           />
         </div>
 
@@ -97,6 +121,26 @@ export function ResourceTable({
             <Plus className="size-4" />
             New {kind.kind}
           </button>
+        )}
+
+        {kind.health && (
+          <div className="ml-auto flex shrink-0 gap-1.5">
+            {/* A chip in use stays at zero: it is how the filter is turned off again. */}
+            {TROUBLE.filter(({ tone }) => counts[tone] > 0 || trouble === tone).map(({ tone, label }) => (
+              <button
+                key={tone}
+                aria-pressed={trouble === tone}
+                onClick={() => setTrouble(trouble === tone ? null : tone)}
+                className={cn(
+                  'h-6 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium',
+                  TINTS[tone],
+                  trouble === tone && 'ring-2 ring-current',
+                )}
+              >
+                {counts[tone]} {label}
+              </button>
+            ))}
+          </div>
         )}
 
         {notice && <div className="ml-auto truncate text-xs">{notice}</div>}

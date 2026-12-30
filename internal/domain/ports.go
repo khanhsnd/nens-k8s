@@ -8,22 +8,25 @@ import (
 
 type KubeconfigSource interface {
 	Clusters() ([]Cluster, error)
-	RESTConfig(contextName string) (*rest.Config, error)
+	RESTConfig(id string) (*rest.Config, error)
 	Rename(id string, name string) error
 }
 
 type KubeconfigFiles interface {
 	Files() []KubeconfigFile
-	// Add references a file, or every kubeconfig directly inside a folder.
-	Add(path string) ([]KubeconfigFile, error)
+	// Inspect and InspectContent say what Add and Import would do, and change nothing.
+	Inspect(path string) (KubeconfigPreview, error)
+	InspectContent(content string) (KubeconfigPreview, error)
+	// Add references files, and every kubeconfig directly inside a folder.
+	Add(paths ...string) ([]KubeconfigFile, error)
 	Import(content string) (KubeconfigFile, error)
 	Remove(path string) error
 }
 
-// ContextExporter writes one context of the merged kubeconfig to its own file,
+// ContextExporter writes one cluster's context to its own file,
 // so a process Nens starts sees exactly the cluster it was opened for.
 type ContextExporter interface {
-	ExportContext(contextName string, path string) error
+	ExportContext(id string, path string) error
 }
 
 type SettingsStore interface {
@@ -32,6 +35,9 @@ type SettingsStore interface {
 	SetKubeconfigs(paths []string) error
 	ClusterNames() map[string]string
 	SetClusterName(id string, name string) error
+	// ClusterSources maps a cluster id to the kubeconfig that holds it.
+	ClusterSources() map[string]string
+	SetClusterSources(sources map[string]string) error
 }
 
 // ForwardStore is the slice of the settings a port forward needs. It is its own

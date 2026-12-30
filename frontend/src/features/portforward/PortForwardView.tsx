@@ -2,6 +2,7 @@ import { Copy, Square } from 'lucide-react'
 import { useMemo } from 'react'
 import { copyText } from '@/shared/lib/clipboard'
 import { DataGrid } from '@/shared/ui/DataGrid'
+import { IconButton } from '@/shared/ui/IconButton'
 import { Placeholder } from '@/shared/ui/Placeholder'
 import { FORWARD_COLUMNS } from './portforward.columns'
 import { useForwards } from './portforward.store'
@@ -22,20 +23,20 @@ export function PortForwardView() {
 
   const actions = (row: PortForward) => (
     <>
-      <button
-        title="Copy the local address"
+      <IconButton
+        label="Copy the local address"
         onClick={() => void copyText(forwardAddress(row))}
         className="grid size-6 place-items-center rounded text-faint transition-colors hover:bg-overlay hover:text-accent"
       >
         <Copy className="size-3.5" />
-      </button>
-      <button
-        title="Stop this forward"
+      </IconButton>
+      <IconButton
+        label="Stop this forward"
         onClick={() => void stop(row.id)}
         className="grid size-6 place-items-center rounded text-faint transition-colors hover:bg-danger/15 hover:text-danger"
       >
         <Square className="size-3.5" />
-      </button>
+      </IconButton>
     </>
   )
 

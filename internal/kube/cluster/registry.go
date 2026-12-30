@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -33,6 +34,8 @@ func (r *Registry) List() ([]domain.Cluster, error) {
 		return nil, err
 	}
 
+	r.dropMissing(clusters)
+
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	for i, c := range clusters {
@@ -41,6 +44,23 @@ func (r *Registry) List() ([]domain.Cluster, error) {
 		}
 	}
 	return clusters, nil
+}
+
+// dropMissing closes connections to clusters no kubeconfig lists any more: with no
+// row to disconnect from, they would run their informers until the app exits.
+func (r *Registry) dropMissing(clusters []domain.Cluster) {
+	r.mu.RLock()
+	missing := make([]string, 0)
+	for id := range r.conns {
+		if !slices.ContainsFunc(clusters, func(c domain.Cluster) bool { return c.ID == id }) {
+			missing = append(missing, id)
+		}
+	}
+	r.mu.RUnlock()
+
+	for _, id := range missing {
+		_ = r.Disconnect(id)
+	}
 }
 
 func (r *Registry) Get(id string) (domain.Cluster, bool) {
@@ -77,7 +97,7 @@ func (r *Registry) Connect(ctx context.Context, id string) (domain.Cluster, erro
 	slog.Info("cluster connecting", "cluster", id, "server", meta.Server)
 
 	started := time.Now()
-	config, err := r.source.RESTConfig(meta.Context)
+	config, err := r.source.RESTConfig(meta.ID)
 	if err != nil {
 		return r.fail(meta, err)
 	}

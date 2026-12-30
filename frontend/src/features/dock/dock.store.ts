@@ -20,6 +20,10 @@ export type DockTool = DockBase &
     | { kind: 'local'; clusterId: string }
   )
 
+/** The cluster a tool is attached to, which outlives whichever one is selected. */
+export const clusterOf = (tool: DockTool) =>
+  tool.kind === 'local' ? tool.clusterId : tool.ref.clusterId
+
 export type DockKind = DockTool['kind']
 
 type DockState = {

@@ -49,6 +49,9 @@ func TestSettingsSurviveARestart(t *testing.T) {
 	if err := store.SetClusterName("prod", "Production SGN"); err != nil {
 		t.Fatal(err)
 	}
+	if err := store.SetClusterSources(map[string]string{"prod": "C:/kube/prod.yaml"}); err != nil {
+		t.Fatal(err)
+	}
 	if err := store.SetForwards([]domain.ForwardSpec{forward}); err != nil {
 		t.Fatal(err)
 	}
@@ -59,6 +62,9 @@ func TestSettingsSurviveARestart(t *testing.T) {
 	}
 	if names := restarted.ClusterNames(); names["prod"] != "Production SGN" {
 		t.Errorf("cluster names = %+v", names)
+	}
+	if sources := restarted.ClusterSources(); sources["prod"] != "C:/kube/prod.yaml" {
+		t.Errorf("cluster sources = %+v", sources)
 	}
 	if forwards := restarted.Forwards(); len(forwards) != 1 || forwards[0].LocalPort != 34567 {
 		t.Errorf("forwards = %+v", forwards)

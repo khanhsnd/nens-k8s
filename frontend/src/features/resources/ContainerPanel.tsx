@@ -8,6 +8,7 @@ import { age, bytes, millicores } from '@/shared/lib/format'
 import { millicoresOf, quantity } from '@/shared/lib/quantity'
 import { Badge, Dot, Pill, type Tone } from '@/shared/ui/Badge'
 import { Field, Heading } from '@/shared/ui/Field'
+import { IconButton } from '@/shared/ui/IconButton'
 import { resolveEnv, type EnvEntry } from './env'
 import { containerTone } from './pod.columns'
 import type { K8sObject, ResourceRef } from './resource.types'
@@ -148,23 +149,23 @@ function EnvLine({ entry }: { entry: EnvEntry }) {
       </span>
 
       {entry.secret && !entry.missing && (
-        <button
+        <IconButton
           onClick={() => setRevealed(!revealed)}
-          title={revealed ? 'Hide this value' : 'Reveal this value'}
+          label={revealed ? 'Hide this value' : 'Reveal this value'}
           className="grid size-4 shrink-0 place-items-center rounded text-faint transition-colors hover:text-accent"
         >
           {revealed ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
-        </button>
+        </IconButton>
       )}
 
       {!entry.missing && (
-        <button
+        <IconButton
           onClick={() => void copyText(entry.value)}
-          title="Copy this value"
+          label="Copy this value"
           className="grid size-4 shrink-0 place-items-center rounded text-faint opacity-0 transition-colors group-hover/row:opacity-100 hover:text-accent"
         >
           <Copy className="size-3" />
-        </button>
+        </IconButton>
       )}
     </li>
   )

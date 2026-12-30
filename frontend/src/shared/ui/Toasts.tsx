@@ -3,6 +3,7 @@ import { copyText } from '@/shared/lib/clipboard'
 import { cn } from '@/shared/lib/cn'
 import { TONES, type Tone } from './Badge'
 import { useToasts, type Toast } from './toast.store'
+import { IconButton } from './IconButton'
 
 const EDGES: Record<Tone, string> = {
   neutral: 'border-line-strong',
@@ -34,20 +35,20 @@ export function Toasts() {
             <span className={cn('min-w-0 flex-1 font-semibold', TONES[toast.tone])}>
               {toast.title}
             </span>
-            <button
-              title="Copy this message"
+            <IconButton
+              label="Copy this message"
               onClick={() => void copyText(text(toast))}
               className="grid size-5 shrink-0 place-items-center rounded text-faint transition-colors hover:bg-raised hover:text-accent"
             >
               <Copy className="size-3.5" />
-            </button>
-            <button
-              title="Dismiss"
+            </IconButton>
+            <IconButton
+              label="Dismiss"
               onClick={() => dismiss(toast.id)}
               className="grid size-5 shrink-0 place-items-center rounded text-faint transition-colors hover:bg-raised hover:text-text"
             >
               <X className="size-3.5" />
-            </button>
+            </IconButton>
           </div>
 
           {toast.detail && (

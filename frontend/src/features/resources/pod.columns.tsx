@@ -29,6 +29,8 @@ export function podStatusTone(status: string): Tone {
   return 'danger'
 }
 
+export const podHealth = (pod: K8sObject): Tone => podStatusTone(podStatus(pod))
+
 export function podWarnings(pod: K8sObject): string[] {
   const warnings: string[] = []
 
@@ -102,6 +104,28 @@ export const POD_COLUMNS: ResourceColumn[] = [
     },
   },
   NAME_COLUMN,
+  {
+    key: 'status',
+    label: 'Status',
+    min: 150,
+    grow: 0.8,
+    text: podStatus,
+    cell: (row) => {
+      const status = podStatus(row)
+      return <Badge tone={podStatusTone(status)}>{status}</Badge>
+    },
+  },
+  {
+    key: 'restarts',
+    label: 'Restarts',
+    min: 100,
+    grow: 0.4,
+    text: (row) => String(restarts(row)),
+    cell: (row) => {
+      const count = restarts(row)
+      return <span className={count > 0 ? 'text-warn' : undefined}>{count}</span>
+    },
+  },
   NAMESPACE_COLUMN,
   {
     key: 'cpu',
@@ -132,31 +156,9 @@ export const POD_COLUMNS: ResourceColumn[] = [
       </span>
     ),
   },
-  {
-    key: 'restarts',
-    label: 'Restarts',
-    min: 64,
-    grow: 0.4,
-    text: (row) => String(restarts(row)),
-    cell: (row) => {
-      const count = restarts(row)
-      return <span className={count > 0 ? 'text-warn' : undefined}>{count}</span>
-    },
-  },
   { key: 'owner', label: 'Controlled By', min: 150, grow: 1, text: controlledBy },
   { key: 'node', label: 'Node', min: 150, grow: 1.3, text: (row) => row.spec?.nodeName ?? '—' },
   { key: 'qos', label: 'QoS', min: 80, grow: 0.4, text: (row) => row.status?.qosClass ?? '—' },
-  {
-    key: 'status',
-    label: 'Status',
-    min: 130,
-    grow: 0.8,
-    text: podStatus,
-    cell: (row) => {
-      const status = podStatus(row)
-      return <Badge tone={podStatusTone(status)}>{status}</Badge>
-    },
-  },
   { key: 'ip', label: 'IP', min: 110, grow: 0.6, text: (row) => row.status?.podIP ?? '—' },
   AGE_COLUMN,
 ]

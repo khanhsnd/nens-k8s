@@ -13,6 +13,7 @@ import { cn } from '@/shared/lib/cn'
 import { ColumnMenu } from './ColumnMenu'
 import { useGridLayout } from './grid.layout'
 import { useGridSelection, type Rect } from './grid.selection'
+import { IconButton } from './IconButton'
 
 export type Column<T> = {
   key: string
@@ -473,13 +474,13 @@ export function DataGrid<T>({
                   {rowActions
                     ? rowActions(row)
                     : onActivate && (
-                        <button
+                        <IconButton
                           onClick={() => onActivate(row)}
-                          title="Open details"
+                          label="Open details"
                           className="grid size-6 place-items-center rounded text-faint transition-colors hover:bg-overlay hover:text-text"
                         >
                           <MoreHorizontal className="size-4" />
-                        </button>
+                        </IconButton>
                       )}
                 </div>
               </div>

@@ -12,6 +12,7 @@ import { useEffect } from 'react'
 import { copyText } from '@/shared/lib/clipboard'
 import { cn } from '@/shared/lib/cn'
 import { ErrorText } from '@/shared/ui/ErrorText'
+import { IconButton } from '@/shared/ui/IconButton'
 import { useUpdates } from './update.store'
 import type { UpdateStatus } from './update.types'
 
@@ -109,13 +110,13 @@ function Command({ command }: { command: string }) {
       <code className="min-w-0 flex-1 break-all font-mono text-2xs text-text [font-variant-ligatures:none]">
         {command}
       </code>
-      <button
-        title="Copy this command"
+      <IconButton
+        label="Copy this command"
         onClick={() => void copyText(command)}
         className="grid size-5 shrink-0 place-items-center rounded text-faint transition-colors hover:bg-raised hover:text-accent"
       >
         <Copy className="size-3" />
-      </button>
+      </IconButton>
     </div>
   )
 }
@@ -131,13 +132,13 @@ function ReleaseLink({ url, onOpen }: { url: string; onOpen: () => void }) {
       >
         {url}
       </button>
-      <button
-        title="Copy this link"
+      <IconButton
+        label="Copy this link"
         onClick={() => void copyText(url)}
         className="grid size-5 shrink-0 place-items-center rounded text-faint transition-colors hover:bg-raised hover:text-accent"
       >
         <Copy className="size-3" />
-      </button>
+      </IconButton>
     </div>
   )
 }

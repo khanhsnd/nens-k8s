@@ -4,10 +4,11 @@ import { DEPLOYMENT_COLUMNS } from './deployment.columns'
 import { INGRESS_COLUMNS } from './ingress.columns'
 import { NODE_COLUMNS } from './node.columns'
 import type { DataKind } from './data.codec'
-import { POD_COLUMNS } from './pod.columns'
+import { POD_COLUMNS, podHealth, podWarnings } from './pod.columns'
 import { SECRET_COLUMNS } from './secret.columns'
 import { SERVICE_COLUMNS } from './service.columns'
-import type { GVR, ResourceColumn } from './resource.types'
+import type { Tone } from '@/shared/ui/Badge'
+import type { GVR, K8sObject, ResourceColumn } from './resource.types'
 
 /**
  * What a built-in nav leaf declares. The version and the scope are only the
@@ -19,6 +20,10 @@ export type KindSpec = {
   namespaced: boolean
   /** A kind with no table of its own falls back to generic columns. */
   columns?: ResourceColumn[]
+  /** How a row is doing, so the table can offer just the ones in trouble. */
+  health?: (row: K8sObject) => Tone
+  /** What is wrong with it right now, said at the top of the drawer. */
+  warnings?: (row: K8sObject) => string[]
   /** Owns pods, so the bottom panel can stream its logs. */
   logs?: boolean
   /** Owns containers, so the bottom panel can attach a shell. */
@@ -67,6 +72,8 @@ export const KINDS: Record<string, KindSpec> = {
     gvr: core('pods'),
     namespaced: true,
     columns: POD_COLUMNS,
+    health: podHealth,
+    warnings: podWarnings,
     metrics: true,
     logs: true,
     shell: true,

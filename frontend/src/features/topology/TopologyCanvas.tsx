@@ -1,6 +1,7 @@
 import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
+import { IconButton } from '@/shared/ui/IconButton'
 import { TopologyCard } from './TopologyCard'
 import { workloadKey } from './topology.model'
 import {
@@ -316,31 +317,31 @@ export function TopologyCanvas({
       </div>
 
       <div className="absolute bottom-3 right-3 flex items-center gap-1 rounded-panel border border-line bg-surface/90 p-1 backdrop-blur">
-        <button
-          title="Zoom out"
+        <IconButton
+          label="Zoom out"
           onClick={() => zoom(1 / 1.25)}
           className="grid size-7 place-items-center rounded text-muted transition-colors hover:bg-raised hover:text-text"
         >
           <ZoomOut className="size-4" />
-        </button>
+        </IconButton>
         <span className="w-10 text-center text-2xs tabular-nums text-faint">
           {Math.round(view.k * 100)}%
         </span>
-        <button
-          title="Zoom in"
+        <IconButton
+          label="Zoom in"
           onClick={() => zoom(1.25)}
           className="grid size-7 place-items-center rounded text-muted transition-colors hover:bg-raised hover:text-text"
         >
           <ZoomIn className="size-4" />
-        </button>
+        </IconButton>
         <span className="mx-0.5 h-4 w-px bg-line" />
-        <button
-          title="Fit to width — double-clicking the background does the same"
+        <IconButton
+          label="Fit to width — double-clicking the background does the same"
           onClick={fit}
           className="grid size-7 place-items-center rounded text-muted transition-colors hover:bg-raised hover:text-text"
         >
           <Maximize2 className="size-4" />
-        </button>
+        </IconButton>
       </div>
     </div>
   )

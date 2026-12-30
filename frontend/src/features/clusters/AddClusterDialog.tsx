@@ -1,192 +1,197 @@
-import { FileSearch, FolderOpen, FolderSearch, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { configDir, revealPath } from '@/features/settings/settings.api'
-import { cn } from '@/shared/lib/cn'
+import { ClipboardPaste, FileSearch, FolderOpen, type LucideIcon } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Dialog } from '@/shared/ui/Dialog'
 import { ErrorText } from '@/shared/ui/ErrorText'
+import { notify } from '@/shared/ui/toast.store'
 import { useClusters } from './cluster.store'
-import { useKubeconfigs } from './kubeconfig.store'
+import { reason, useKubeconfigs, type AddStart, type Preview } from './kubeconfig.store'
+import { addable, addableCount, PreviewTable } from './PreviewTable'
 
-const MODES = [
-  { id: 'file', label: 'From disk' },
-  { id: 'paste', label: 'Paste' },
-] as const
+const SETTLE = 350
 
-type Mode = (typeof MODES)[number]['id']
+const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
 
-export function AddClusterDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const offline = useClusters((s) => s.offline)
-  const files = useKubeconfigs((s) => s.files)
-  const error = useKubeconfigs((s) => s.error)
+function Way({ icon: Icon, label, onClick }: { icon: LucideIcon; label: string; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="flex shrink-0 items-center gap-1.5 rounded-md border border-line-strong px-2.5 py-1.5 text-sm text-muted transition-colors hover:bg-raised hover:text-text"
+    >
+      <Icon className="size-3.5" />
+      {label}
+    </button>
+  )
+}
+
+export function AddClusterDialog({ start, onClose }: { start: AddStart; onClose: () => void }) {
+  const failure = useKubeconfigs((s) => s.error)
   const busy = useKubeconfigs((s) => s.busy)
-  const load = useKubeconfigs((s) => s.load)
-  const pick = useKubeconfigs((s) => s.pick)
-  const pickFolder = useKubeconfigs((s) => s.pickFolder)
-  const add = useKubeconfigs((s) => s.add)
-  const paste = useKubeconfigs((s) => s.paste)
-  const remove = useKubeconfigs((s) => s.remove)
+  const { pick, pickFolder, inspect, inspectContent, add, paste, openSources } =
+    useKubeconfigs.getState()
 
-  const [mode, setMode] = useState<Mode>('file')
+  const [pasting, setPasting] = useState(start === 'paste')
   const [path, setPath] = useState('')
   const [content, setContent] = useState('')
-  const [dir, setDir] = useState('')
-
-  useEffect(() => {
-    if (!open) return
-    void load()
-    void configDir().then(setDir)
-  }, [open, load])
-
-  if (!open) return null
+  const [preview, setPreview] = useState<Preview | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [chosen, setChosen] = useState<Set<string>>(new Set())
+  const [connect, setConnect] = useState(false)
 
   const browse = async (dialog: () => Promise<string>) => {
     const picked = await dialog()
-    if (picked) setPath(picked)
+    if (!picked) return
+    setPasting(false)
+    setPath(picked)
   }
+
+  // The first-run buttons land here with the native dialog as their first step.
+  const started = useRef(false)
+  useEffect(() => {
+    if (started.current) return
+    started.current = true
+    if (start === 'file') void browse(pick)
+    if (start === 'folder') void browse(pickFolder)
+  }, [])
+
+  const input = pasting ? content : path
+  useEffect(() => {
+    setPreview(null)
+    setProblem(null)
+    if (input.trim() === '') return
+
+    let live = true
+    const timer = setTimeout(() => {
+      ;(pasting ? inspectContent(input) : inspect(input))
+        .then((found) => {
+          if (!live) return
+          setPreview(found)
+          setChosen(new Set(found.files.filter(addable).map((file) => file.path)))
+        })
+        .catch((error) => live && setProblem(reason(error)))
+    }, SETTLE)
+
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [input, pasting, inspect, inspectContent])
+
+  const picked = preview?.files.filter((file) => chosen.has(file.path)) ?? []
+  const count = addableCount(picked)
 
   const submit = async () => {
-    const added = mode === 'file' ? await add(path) : await paste(content)
+    const added = pasting ? await paste(content) : await add(picked.map((file) => file.path))
     if (!added) return
-    setPath('')
-    setContent('')
+
     onClose()
+    if (added.length === 0) return
+
+    const clusters = useClusters.getState()
+    clusters.activate(added[0])
+    notify({ tone: 'ok', title: `Added ${plural(added.length, 'cluster')}`, detail: added.join('\n') })
+    if (connect) for (const id of added) void clusters.connect(id)
   }
 
-  const ready = mode === 'file' ? path.trim() !== '' : content.trim() !== ''
+  const toggle = (file: string) =>
+    setChosen((current) => {
+      const next = new Set(current)
+      if (!next.delete(file)) next.add(file)
+      return next
+    })
+
+  const error = problem ?? failure
+  const found = preview?.files.reduce((total, file) => total + file.clusters.length, 0) ?? 0
 
   return (
-    <Dialog title="Add kubeconfig" onClose={onClose}>
+    <Dialog title="Add clusters" onClose={onClose} wide>
       <div className="space-y-3 p-4">
-        <div className="flex gap-1 rounded-md bg-raised p-0.5">
-          {MODES.map((item) => (
-            <button
-              key={item.id}
-              onClick={() => setMode(item.id)}
-              className={cn(
-                'flex-1 rounded px-2 py-1 text-sm transition-colors',
-                mode === item.id ? 'bg-overlay text-text' : 'text-muted hover:text-text',
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
+        <div className="flex gap-2">
+          <input
+            autoFocus={!pasting}
+            aria-label="Path to a kubeconfig file or folder"
+            value={path}
+            onFocus={() => setPasting(false)}
+            onChange={(event) => setPath(event.target.value)}
+            placeholder="Path to a kubeconfig file or folder"
+            className="min-w-0 flex-1 rounded-md border border-line-strong bg-base px-2.5 py-1.5 font-mono text-sm text-text outline-none placeholder:font-sans placeholder:text-faint focus:border-accent/60"
+          />
+          <Way icon={FileSearch} label="File" onClick={() => void browse(pick)} />
+          <Way icon={FolderOpen} label="Folder" onClick={() => void browse(pickFolder)} />
+          <Way icon={ClipboardPaste} label="Paste YAML" onClick={() => setPasting(true)} />
         </div>
 
-        {mode === 'file' ? (
-          <div className="space-y-1.5">
-            <div className="flex gap-2">
-              <input
-                value={path}
-                onChange={(event) => setPath(event.target.value)}
-                placeholder="C:\Users\you\.kube\config"
-                className="flex-1 rounded-md border border-line bg-base px-2.5 py-1.5 font-mono text-sm text-text outline-none placeholder:text-faint focus:border-accent/60"
-              />
-              <button
-                onClick={() => void browse(pick)}
-                title="Pick one kubeconfig file"
-                className="flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-sm text-muted transition-colors hover:bg-raised hover:text-text"
-              >
-                <FileSearch className="size-3.5" />
-                File
-              </button>
-              <button
-                onClick={() => void browse(pickFolder)}
-                title="Pick a folder of kubeconfigs"
-                className="flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-sm text-muted transition-colors hover:bg-raised hover:text-text"
-              >
-                <FolderOpen className="size-3.5" />
-                Folder
-              </button>
-            </div>
+        {pasting && (
+          <>
+            <textarea
+              autoFocus
+              aria-label="Kubeconfig YAML"
+              value={content}
+              onChange={(event) => setContent(event.target.value)}
+              spellCheck={false}
+              placeholder={'apiVersion: v1\nkind: Config\nclusters:\n  - name: ...'}
+              className="h-40 w-full resize-none rounded-md border border-line-strong bg-base px-2.5 py-2 font-mono text-xs leading-relaxed text-text outline-none placeholder:text-faint focus:border-accent/60"
+            />
             <p className="text-xs text-faint">
-              A folder adds every kubeconfig directly inside it; anything else in it is skipped.
+              Nens saves this as a file of its own. Files you point at are read where they are and
+              never changed.
             </p>
-          </div>
-        ) : (
-          <textarea
-            value={content}
-            onChange={(event) => setContent(event.target.value)}
-            spellCheck={false}
-            placeholder={'apiVersion: v1\nkind: Config\nclusters:\n  - name: ...'}
-            className="h-52 w-full resize-none rounded-md border border-line bg-base px-2.5 py-2 font-mono text-xs leading-relaxed text-text outline-none placeholder:text-faint focus:border-accent/60"
-          />
-        )}
-
-        {mode === 'paste' && (
-          <p className="flex items-center gap-1.5 text-xs text-faint">
-            <span className="min-w-0 truncate">
-              Written to a file in the <span className="font-mono">kubeconfigs</span> folder under{' '}
-              <span className="font-mono">{dir || 'the Nens config directory'}</span>
-            </span>
-            {dir && (
-              <button
-                onClick={() => void revealPath(dir)}
-                title="Open that folder"
-                className="grid size-5 shrink-0 place-items-center rounded text-faint transition-colors hover:bg-raised hover:text-text"
-              >
-                <FolderSearch className="size-3.5" />
-              </button>
-            )}
-          </p>
+          </>
         )}
 
         {error && <ErrorText message={error} />}
-        {offline && !error && (
-          <p className="text-xs text-warn">
-            Managing kubeconfigs needs the desktop app — the browser preview has no bridge.
-          </p>
-        )}
 
-        <div className="flex justify-end gap-2 pt-1">
-          <button
-            onClick={onClose}
-            className="rounded-md px-3 py-1.5 text-sm text-muted transition-colors hover:bg-raised hover:text-text"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={() => void submit()}
-            disabled={!ready || busy}
-            className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-base transition-opacity disabled:opacity-40"
-          >
-            {busy ? 'Adding…' : 'Add'}
-          </button>
-        </div>
+        {preview && (
+          <section className="space-y-2">
+            <div className="flex items-baseline justify-between text-sm">
+              <h3 className="font-semibold">
+                {plural(found, 'cluster')} found
+                {preview.files.length > 1 && ` in ${preview.files.length} files`}
+              </h3>
+              {preview.skipped > 0 && (
+                <span className="text-xs text-faint">
+                  {plural(preview.skipped, 'other file')} skipped
+                </span>
+              )}
+            </div>
+            <PreviewTable
+              files={preview.files}
+              chosen={chosen}
+              onToggle={pasting ? undefined : toggle}
+            />
+          </section>
+        )}
       </div>
 
-      {files.length > 0 && (
-        <div className="border-t border-line px-4 py-3">
-          <div className="pb-1.5 text-2xs uppercase tracking-wide text-faint">Sources</div>
-          <ul className="space-y-0.5">
-            {files.map((file) => (
-              <li key={file.path} className="flex items-center gap-2 text-xs">
-                <span className="truncate font-mono text-muted" title={file.path}>
-                  {file.path}
-                </span>
-                <span className={cn('ml-auto shrink-0', file.error ? 'text-danger' : 'text-faint')}>
-                  {file.error ? 'unreadable' : `${file.contexts} contexts`}
-                </span>
-                <button
-                  onClick={() => void revealPath(file.path)}
-                  title="Show this file in the file manager"
-                  className="grid size-6 shrink-0 place-items-center rounded text-faint transition-colors hover:bg-raised hover:text-text"
-                >
-                  <FolderSearch className="size-3.5" />
-                </button>
-                {file.removable && (
-                  <button
-                    onClick={() => void remove(file.path)}
-                    title="Remove this source"
-                    className="grid size-6 shrink-0 place-items-center rounded text-faint transition-colors hover:bg-raised hover:text-danger"
-                  >
-                    <Trash2 className="size-3.5" />
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <div className="flex items-center gap-2 border-t border-line px-4 py-3">
+        <button
+          onClick={openSources}
+          className="rounded text-sm font-medium text-accent hover:underline"
+        >
+          Manage sources
+        </button>
+        <label className="ml-auto flex items-center gap-2 pr-2 text-sm text-muted">
+          <input
+            type="checkbox"
+            checked={connect}
+            onChange={(event) => setConnect(event.target.checked)}
+            className="size-3.5 accent-accent"
+          />
+          Connect after adding
+        </label>
+        <button
+          onClick={onClose}
+          className="rounded-md px-3 py-1.5 text-sm text-muted transition-colors hover:bg-raised hover:text-text"
+        >
+          Cancel
+        </button>
+        <button
+          onClick={() => void submit()}
+          disabled={count === 0 || busy}
+          className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-base transition-opacity disabled:opacity-40"
+        >
+          {busy ? 'Adding…' : count > 0 ? `Add ${plural(count, 'cluster')}` : 'Add clusters'}
+        </button>
+      </div>
     </Dialog>
   )
 }

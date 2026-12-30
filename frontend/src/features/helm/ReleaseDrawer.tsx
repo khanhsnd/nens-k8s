@@ -7,6 +7,7 @@ import { CodeEditor } from '@/shared/ui/CodeEditor'
 import { Dialog } from '@/shared/ui/Dialog'
 import { ErrorText } from '@/shared/ui/ErrorText'
 import { Field } from '@/shared/ui/Field'
+import { IconButton } from '@/shared/ui/IconButton'
 import { usePanelSize } from '@/shared/ui/panel.size'
 import { Placeholder } from '@/shared/ui/Placeholder'
 import { Resizer } from '@/shared/ui/Resizer'
@@ -159,29 +160,29 @@ export function ReleaseDrawer({
       <div className="flex h-12 shrink-0 items-center gap-1 border-b border-line px-4">
         <span className="mr-auto truncate text-md font-semibold">{release.name}</span>
 
-        <button
+        <IconButton
           onClick={() => void copyText(release.name)}
-          title="Copy name"
+          label="Copy name"
           className="grid size-7 place-items-center rounded-md text-muted transition-colors hover:bg-raised hover:text-text"
         >
           <Copy className="size-4" />
-        </button>
-        <button
+        </IconButton>
+        <IconButton
           onClick={() => setUninstalling(true)}
-          title="Uninstall…"
+          label="Uninstall…"
           className="grid size-7 place-items-center rounded-md text-muted transition-colors hover:bg-raised hover:text-danger"
         >
           <Trash2 className="size-4" />
-        </button>
+        </IconButton>
 
         <span className="mx-1 h-4 w-px bg-line" />
-        <button
+        <IconButton
           onClick={onClose}
-          title="Close"
+          label="Close"
           className="grid size-7 place-items-center rounded-md text-muted transition-colors hover:bg-raised hover:text-text"
         >
           <X className="size-4" />
-        </button>
+        </IconButton>
       </div>
 
       <div className="flex shrink-0 gap-1 border-b border-line px-2">

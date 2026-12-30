@@ -10,6 +10,14 @@ export function Import(arg1) {
   return window['go']['app']['KubeconfigAPI']['Import'](arg1);
 }
 
+export function Inspect(arg1) {
+  return window['go']['app']['KubeconfigAPI']['Inspect'](arg1);
+}
+
+export function InspectContent(arg1) {
+  return window['go']['app']['KubeconfigAPI']['InspectContent'](arg1);
+}
+
 export function List() {
   return window['go']['app']['KubeconfigAPI']['List']();
 }

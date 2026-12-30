@@ -10,6 +10,7 @@ import { ObjectOverview } from '@/features/resources/ObjectOverview'
 import { ObjectYaml } from '@/features/resources/ObjectYaml'
 import type { K8sObject } from '@/features/resources/resource.types'
 import { cn } from '@/shared/lib/cn'
+import { IconButton } from '@/shared/ui/IconButton'
 import { usePanelSize } from '@/shared/ui/panel.size'
 import { Resizer } from '@/shared/ui/Resizer'
 
@@ -37,6 +38,8 @@ export function DetailDrawer({
   const tab = tabs.includes(chosen) ? chosen : tabs[0]
   const [width, setWidth] = usePanelSize('drawer', { initial: 460, min: 360, max: 1100 })
 
+  const warnings = kind.warnings?.(object) ?? []
+
   const uid = object.metadata.uid
   const target = useMemo(() => refOf(clusterId, kind, object), [clusterId, kind, uid])
 
@@ -52,19 +55,30 @@ export function DetailDrawer({
       <div className="flex h-12 shrink-0 items-center gap-1 border-b border-line px-4">
         <span className="mr-auto truncate text-md font-semibold">{object.metadata.name}</span>
 
-        <ObjectActions target={target} object={object} kind={kind} onDeleted={onClose} />
-
-        <span className="mx-1 h-4 w-px bg-line" />
-        <button
+        <IconButton
           onClick={() => guard(onClose)}
-          title="Close"
+          label="Close"
           className="grid size-7 place-items-center rounded-md text-muted transition-colors hover:bg-raised hover:text-text"
         >
           <X className="size-4" />
-        </button>
+        </IconButton>
       </div>
 
-      <div className="flex shrink-0 gap-1 border-b border-line px-2">
+      <div className="flex shrink-0 items-center gap-1.5 px-4 pt-2.5">
+        <ObjectActions target={target} object={object} kind={kind} onDeleted={onClose} />
+      </div>
+
+      {warnings.length > 0 && (
+        <ul className="mx-4 mt-2.5 shrink-0 space-y-0.5 rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">
+          {warnings.map((warning) => (
+            <li key={warning} className="break-words">
+              {warning}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="mt-1 flex shrink-0 gap-1 border-b border-line px-2">
         {tabs.map((item) => (
           <button
             key={item}

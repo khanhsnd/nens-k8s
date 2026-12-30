@@ -10,13 +10,44 @@ survive a restart. `config.Store` is the seed of that package: JSON at
 fails to construct — a missing user config dir is reported by `Dir()`/`Save` so the error
 surfaces in the dialog instead of at startup.
 
-### Added files are extra `Precedence` entries, not a replacement
+### Every added file is a source of its own
 
-`kubeconfig.Loader.rules()` rebuilds `clientcmd.NewDefaultClientConfigLoadingRules()` on
-every call and appends the saved paths. So `KUBECONFIG` and `~/.kube/config` keep working
-and keep winning on duplicate context names, and a file added in the UI is visible to the
-next `Clusters()` call without a restart. Building the rules once in the constructor —
-which is what the code did before — would have frozen the list at startup.
+The default files (`KUBECONFIG`, or `~/.kube/config`) are merged by clientcmd, as kubectl
+does: one context there may name a user from another file on purpose. A file added in Nens
+is **not** merged into them. It is read alone, and its contexts resolve only inside it.
+
+It used to be one more `Precedence` entry, and that connected people to the wrong cluster.
+Kubeconfigs from kubeadm all call their cluster `kubernetes` and their user
+`kubernetes-admin`; the merge keeps the first of each, so `dev` from the second file dialled
+the first file's server with the first file's credentials, silently. The cost of isolation is
+that an added file can no longer borrow a cluster or user from another file; such a file
+is refused when it is added, with the reason.
+
+Sources are rebuilt on every call, so a file added in the UI shows on the next `Clusters()`.
+
+- **A broken file costs only its own clusters.** It is skipped with a warning in the log and
+  reported by `Files()`, which is what the sidebar notice and the sources dialog read. The
+  merge failed as a whole, which emptied the list.
+- **Two files with the same context name both show.** The later one is `context (file)`.
+  The same context with the same cluster and user is a copy, and is listed once.
+- **An id stays with the file that first had it** (`clusterSources` in the settings). Ids key
+  aliases, pins and open tabs; without the claim, removing or reordering files would
+  hand `prod`'s id, name and color to another cluster.
+- `Registry.List` closes a connection whose id is no longer listed.
+
+### Adding previews first, and the tick is per file
+
+`Inspect` and `InspectContent` answer with what `Add` and `Import` would do: which contexts are
+new, renamed, already known, or could not connect (a missing cluster or user, an unreadable
+`ca.crt`), and change nothing. The choice is per file because a file is what Nens tracks: a
+per-context tick would need a second list of exclusions to keep in step with a file other
+tools edit.
+
+### A failed list is not a missing bridge
+
+`cluster.store.load` treated every failure as "no Wails here" and showed the fixtures, so a
+broken kubeconfig produced made-up clusters. `shared/lib/bridge.ts` asks the page whether the
+bridge exists; a backend that answers with an error shows the error and no clusters.
 
 ### Paste writes a file, it does not store the YAML
 

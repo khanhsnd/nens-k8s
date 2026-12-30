@@ -19,9 +19,10 @@ const (
 )
 
 type data struct {
-	Kubeconfigs  []string             `json:"kubeconfigs"`
-	ClusterNames map[string]string    `json:"clusterNames"`
-	Forwards     []domain.ForwardSpec `json:"forwards"`
+	Kubeconfigs    []string             `json:"kubeconfigs"`
+	ClusterNames   map[string]string    `json:"clusterNames"`
+	ClusterSources map[string]string    `json:"clusterSources"`
+	Forwards       []domain.ForwardSpec `json:"forwards"`
 }
 
 type Store struct {
@@ -100,6 +101,26 @@ func (s *Store) SetClusterName(id string, name string) error {
 
 	if err := s.write(); err != nil {
 		s.data.ClusterNames = previous
+		return err
+	}
+	return nil
+}
+
+func (s *Store) ClusterSources() map[string]string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return maps.Clone(s.data.ClusterSources)
+}
+
+func (s *Store) SetClusterSources(sources map[string]string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	previous := s.data.ClusterSources
+	s.data.ClusterSources = maps.Clone(sources)
+	if err := s.write(); err != nil {
+		s.data.ClusterSources = previous
 		return err
 	}
 	return nil

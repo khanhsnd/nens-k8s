@@ -227,6 +227,27 @@ func TestDisconnectCancelsTheConnectionContext(t *testing.T) {
 	}
 }
 
+func TestListClosesAConnectionWhoseKubeconfigIsGone(t *testing.T) {
+	registry, _, from := newRegistry(t, apiServer(t).URL)
+	if _, err := registry.Connect(context.Background(), "prod"); err != nil {
+		t.Fatal(err)
+	}
+	conn, _ := registry.Connection("prod")
+
+	from.mu.Lock()
+	from.clusters = from.clusters[1:]
+	from.mu.Unlock()
+	if _, err := registry.List(); err != nil {
+		t.Fatal(err)
+	}
+
+	select {
+	case <-conn.Context().Done():
+	case <-time.After(2 * time.Second):
+		t.Fatal("a cluster no kubeconfig lists should not stay connected")
+	}
+}
+
 func TestDisconnectingWhatIsNotConnectedSaysNothing(t *testing.T) {
 	registry, bus, _ := newRegistry(t, apiServer(t).URL)
 

@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { DiffView } from '@/shared/ui/DiffView'
+import { IconButton } from '@/shared/ui/IconButton'
 import { Placeholder } from '@/shared/ui/Placeholder'
 import { detailOf } from './helm.api'
 import type { HelmDetail, HelmRef } from './helm.types'
@@ -77,13 +78,13 @@ export function RevisionDiff({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-2 py-1.5">
-        <button
+        <IconButton
           onClick={onClose}
-          title="Back to the history"
+          label="Back to the history"
           className="grid size-6 place-items-center rounded text-muted transition-colors hover:bg-raised hover:text-text"
         >
           <ArrowLeft className="size-3.5" />
-        </button>
+        </IconButton>
 
         <Picker
           value={pair.from}

@@ -2,6 +2,7 @@ import { X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { ContextMenu, type MenuAction } from '@/shared/ui/ContextMenu'
+import { IconButton } from '@/shared/ui/IconButton'
 import { useTabs } from './tab.store'
 
 type Spot = { x: number; y: number; id: string }
@@ -83,7 +84,8 @@ export function TabBar() {
             )}
           >
             <span className="flex-1 truncate">{tab.title}</span>
-            <button
+            <IconButton
+              label="Close tab (Ctrl+W)"
               onClick={(event) => {
                 event.stopPropagation()
                 close(tab.id)
@@ -94,7 +96,7 @@ export function TabBar() {
               )}
             >
               <X className="size-3" />
-            </button>
+            </IconButton>
           </div>
         )
       })}

@@ -2,6 +2,7 @@ import { Copy, Square } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { ResourceRef } from '@/features/resources/resource.types'
 import { copyText } from '@/shared/lib/clipboard'
+import { IconButton } from '@/shared/ui/IconButton'
 import { notify } from '@/shared/ui/toast.store'
 import { listForwardPorts } from './portforward.api'
 import { ForwardStatusPill } from './portforward.columns'
@@ -15,20 +16,20 @@ function Live({ forward, onStop }: { forward: PortForward; onStop: () => void })
       <span className="font-mono text-xs font-medium text-accent">
         {forward.status === 'active' ? forwardAddress(forward) : '…'}
       </span>
-      <button
-        title="Copy the local address"
+      <IconButton
+        label="Copy the local address"
         onClick={() => void copyText(forwardAddress(forward))}
         className="grid size-6 shrink-0 place-items-center rounded text-faint transition-colors hover:bg-overlay hover:text-accent"
       >
         <Copy className="size-3.5" />
-      </button>
-      <button
-        title="Stop this forward"
+      </IconButton>
+      <IconButton
+        label="Stop this forward"
         onClick={onStop}
         className="grid size-6 shrink-0 place-items-center rounded text-faint transition-colors hover:bg-danger/15 hover:text-danger"
       >
         <Square className="size-3.5" />
-      </button>
+      </IconButton>
     </>
   )
 }

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { Connect, Disconnect, List, Rename } from '@bindings/go/app/ClusterAPI'
 import { EventsOn } from '@bindings/runtime/runtime'
+import { hasBridge } from '@/shared/lib/bridge'
 import { load, save } from '@/shared/lib/persist'
 import type { Cluster } from './cluster.types'
 import { FIXTURE_CLUSTERS } from './cluster.fixtures'
@@ -14,6 +15,10 @@ type ClusterState = {
   clusters: Cluster[]
   activeId: string | null
   offline: boolean
+  /** The first list has answered, so an empty one means there are no clusters. */
+  ready: boolean
+  /** Why the clusters could not be listed at all. */
+  error: string | null
   load: () => Promise<void>
   activate: (id: string) => void
   ensure: () => Promise<void>
@@ -32,21 +37,27 @@ export const useClusters = create<ClusterState>((set, get) => ({
   clusters: [],
   activeId: null,
   offline: false,
+  ready: false,
+  error: null,
 
   load: async () => {
     // The last cluster is selected again, never connected again: connecting is
     // the user's call, and the tree shows what they left open either way.
     const first = (clusters: Cluster[]) =>
-      get().activeId ??
+      clusters.find((c) => c.id === get().activeId)?.id ??
       clusters.find((c) => c.id === remembered)?.id ??
       clusters[0]?.id ??
       null
 
+    if (!hasBridge()) {
+      const clusters = FIXTURE_CLUSTERS
+      return set({ clusters, offline: true, ready: true, activeId: first(clusters) })
+    }
     try {
       const clusters = (await List()) as Cluster[]
-      set({ clusters, offline: false, activeId: first(clusters) })
-    } catch {
-      set({ clusters: FIXTURE_CLUSTERS, offline: true, activeId: first(FIXTURE_CLUSTERS) })
+      set({ clusters, offline: false, ready: true, error: null, activeId: first(clusters) })
+    } catch (error) {
+      set({ clusters: [], offline: false, ready: true, error: String(error), activeId: null })
     }
   },
 

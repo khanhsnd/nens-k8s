@@ -18,110 +18,182 @@ import (
 const importedDir = "kubeconfigs"
 
 func (l *Loader) Files() []domain.KubeconfigFile {
-	files := make([]domain.KubeconfigFile, 0)
+	clusters := make(map[string][]string)
+	for _, item := range l.entries() {
+		clusters[item.path()] = append(clusters[item.path()], item.id)
+	}
 
+	files := make([]domain.KubeconfigFile, 0)
 	for _, path := range clientcmd.NewDefaultClientConfigLoadingRules().Precedence {
 		if _, err := os.Stat(path); err != nil {
 			continue
 		}
-		files = append(files, l.describe(path, false))
+		files = append(files, l.describe(path, clusters[path], false))
 	}
 	for _, path := range l.settings.Kubeconfigs() {
-		files = append(files, l.describe(path, true))
+		files = append(files, l.describe(path, clusters[path], true))
 	}
 	return files
 }
 
-// Add references a kubeconfig where it lives. A folder adds every file directly
-// inside it that parses as a kubeconfig, so a directory of per-cluster files is
-// one action instead of one per file.
-func (l *Loader) Add(path string) ([]domain.KubeconfigFile, error) {
-	absolute, err := expand(path)
+// Inspect reports what Add would do with a file or folder without doing it.
+func (l *Loader) Inspect(path string) (domain.KubeconfigPreview, error) {
+	paths, skipped, err := kubeconfigsAt(path)
 	if err != nil {
-		return nil, err
+		return domain.KubeconfigPreview{}, err
 	}
 
-	info, err := os.Stat(absolute)
-	if err != nil {
-		return nil, err
+	added := make([]*source, 0, len(paths))
+	for _, item := range paths {
+		added = append(added, openFile(item))
 	}
-	if info.IsDir() {
-		paths, err := kubeconfigsIn(absolute)
+	return domain.KubeconfigPreview{Files: l.preview(added), Skipped: skipped}, nil
+}
+
+// InspectContent is Inspect for YAML that is not in a file yet.
+func (l *Loader) InspectContent(content string) (domain.KubeconfigPreview, error) {
+	_, from, err := l.pasted(content)
+	if err != nil {
+		return domain.KubeconfigPreview{}, err
+	}
+	return domain.KubeconfigPreview{Files: l.preview([]*source{from})}, nil
+}
+
+func (l *Loader) preview(added []*source) []domain.PreviewFile {
+	files := make([]domain.PreviewFile, len(added))
+	entries := catalogue(append(l.sources(), added...), l.claims())
+
+	for index, from := range added {
+		files[index].Clusters = make([]domain.PreviewCluster, 0)
+		for _, item := range entries {
+			if item.source != from {
+				continue
+			}
+			files[index].Path = item.path()
+			files[index].Clusters = append(files[index].Clusters, describeEntry(item))
+		}
+	}
+	return files
+}
+
+func describeEntry(item entry) domain.PreviewCluster {
+	cluster := domain.PreviewCluster{
+		Name:    item.id,
+		Context: item.context,
+		Server:  item.server(),
+		State:   domain.PreviewNew,
+		Problem: item.problem(),
+	}
+	switch {
+	case item.twin:
+		cluster.State = domain.PreviewKnown
+	case cluster.Problem != "":
+		cluster.State = domain.PreviewBroken
+	case item.id != item.context:
+		cluster.State = domain.PreviewRenamed
+	}
+	return cluster
+}
+
+// Add references kubeconfigs where they live. A folder adds every file directly
+// inside it that could connect, so a directory of per-cluster files is one action
+// instead of one per file.
+func (l *Loader) Add(paths ...string) ([]domain.KubeconfigFile, error) {
+	added := make([]string, 0, len(paths))
+	for _, path := range paths {
+		found, _, err := kubeconfigsAt(path)
 		if err != nil {
 			return nil, err
 		}
-		return l.trackAll(paths)
-	}
 
-	if _, err := load(clientcmd.LoadFromFile(absolute)); err != nil {
-		return nil, err
+		var problem error
+		before := len(added)
+		for _, item := range found {
+			if err := usable(openFile(item)); err != nil {
+				problem = err
+				continue
+			}
+			added = append(added, item)
+		}
+		if len(added) == before {
+			return nil, problem
+		}
 	}
-	return l.trackAll([]string{absolute})
+	return l.trackAll(added)
 }
 
-// kubeconfigsIn keeps only what parses — a folder holds notes, certificates and
-// caches next to the configs, and refusing the whole folder over one of them
-// would make the feature useless.
-func kubeconfigsIn(dir string) ([]string, error) {
-	entries, err := os.ReadDir(dir)
+// kubeconfigsAt resolves what the user typed or picked to files that parse. A
+// folder keeps only those — it holds notes, certificates and caches next to the
+// configs, and refusing the whole folder over one of them would make the feature
+// useless — and counts the rest.
+func kubeconfigsAt(path string) ([]string, int, error) {
+	absolute, err := expand(path)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
+	}
+	info, err := os.Stat(absolute)
+	if err != nil {
+		return nil, 0, err
+	}
+	if !info.IsDir() {
+		if _, err := load(clientcmd.LoadFromFile(absolute)); err != nil {
+			return nil, 0, err
+		}
+		return []string{absolute}, 0, nil
 	}
 
-	paths := make([]string, 0, len(entries))
-	for _, entry := range entries {
-		if entry.IsDir() {
+	entries, err := os.ReadDir(absolute)
+	if err != nil {
+		return nil, 0, err
+	}
+	paths, skipped := make([]string, 0, len(entries)), 0
+	for _, item := range entries {
+		if item.IsDir() {
 			continue
 		}
-		path := filepath.Join(dir, entry.Name())
-		if _, err := load(clientcmd.LoadFromFile(path)); err == nil {
-			paths = append(paths, path)
+		file := filepath.Join(absolute, item.Name())
+		if _, err := load(clientcmd.LoadFromFile(file)); err != nil {
+			skipped++
+			continue
 		}
+		paths = append(paths, file)
 	}
 	if len(paths) == 0 {
-		return nil, fmt.Errorf("no kubeconfig in %s", dir)
+		return nil, 0, fmt.Errorf("no kubeconfig in %s", absolute)
 	}
-	return paths, nil
+	return paths, skipped, nil
+}
+
+// usable is an error only when none of the contexts could connect: a file with one
+// stale context among good ones is still worth having.
+func usable(from *source) error {
+	problems := make([]string, 0)
+	for _, context := range slices.Sorted(maps.Keys(from.config.Contexts)) {
+		problem := entry{context: context, source: from}.problem()
+		if problem == "" {
+			return nil
+		}
+		problems = append(problems, problem)
+	}
+	return errors.New(strings.Join(problems, "\n"))
 }
 
 func (l *Loader) Import(content string) (domain.KubeconfigFile, error) {
-	config, err := load(clientcmd.Load([]byte(content)))
+	path, from, err := l.pasted(content)
 	if err != nil {
 		return domain.KubeconfigFile{}, err
 	}
-
-	dir, err := l.importDir()
-	if err != nil {
-		return domain.KubeconfigFile{}, err
-	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := usable(from); err != nil {
 		return domain.KubeconfigFile{}, err
 	}
 
-	path := freePath(dir, slug(preferredName(config)))
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return domain.KubeconfigFile{}, err
+	}
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		return domain.KubeconfigFile{}, err
 	}
-	return l.track(path)
-}
 
-func (l *Loader) Remove(path string) error {
-	paths := l.settings.Kubeconfigs()
-	kept := slices.DeleteFunc(paths, func(item string) bool { return item == path })
-	if len(kept) == len(paths) {
-		return fmt.Errorf("%s was not added through Nens", path)
-	}
-
-	if err := l.settings.SetKubeconfigs(kept); err != nil {
-		return err
-	}
-	if l.imported(path) {
-		return os.Remove(path)
-	}
-	return nil
-}
-
-func (l *Loader) track(path string) (domain.KubeconfigFile, error) {
 	files, err := l.trackAll([]string{path})
 	if err != nil {
 		return domain.KubeconfigFile{}, err
@@ -129,12 +201,62 @@ func (l *Loader) track(path string) (domain.KubeconfigFile, error) {
 	return files[0], nil
 }
 
+// pasted reads YAML and picks the file it would be written to.
+func (l *Loader) pasted(content string) (string, *source, error) {
+	config, err := load(clientcmd.Load([]byte(content)))
+	if err != nil {
+		return "", nil, err
+	}
+	dir, err := l.importDir()
+	if err != nil {
+		return "", nil, err
+	}
+	path := freePath(dir, slug(preferredName(config)))
+	from, err := openContent(content, path)
+	return path, from, err
+}
+
+// Remove forgets a source, along with the names given to its clusters: the next
+// file to use one of those context names is a different cluster.
+func (l *Loader) Remove(path string) error {
+	paths := l.settings.Kubeconfigs()
+	kept := slices.DeleteFunc(paths, func(item string) bool { return item == path })
+	if len(kept) == len(paths) {
+		return fmt.Errorf("%s was not added through Nens", path)
+	}
+
+	claims, aliases := l.claims(), l.settings.ClusterNames()
+	if err := l.settings.SetKubeconfigs(kept); err != nil {
+		return err
+	}
+	for id, owner := range claims {
+		if owner != path || aliases[id] == "" {
+			continue
+		}
+		if err := l.settings.SetClusterName(id, ""); err != nil {
+			return err
+		}
+	}
+
+	if l.imported(path) {
+		return os.Remove(path)
+	}
+	return nil
+}
+
 // trackAll saves the whole batch in one settings write — a folder of twenty
-// files should not rewrite settings.json twenty times.
+// files should not rewrite settings.json twenty times. A file that is already
+// read, by default or because it was added before, is left as it is.
 func (l *Loader) trackAll(paths []string) ([]domain.KubeconfigFile, error) {
 	tracked := l.settings.Kubeconfigs()
+	defaults := clientcmd.NewDefaultClientConfigLoadingRules().Precedence
+
+	listed := func(path string) bool {
+		known := func(item string) bool { return sameFile(item, path) }
+		return slices.ContainsFunc(tracked, known) || slices.ContainsFunc(defaults, known)
+	}
 	for _, path := range paths {
-		if !slices.Contains(tracked, path) {
+		if !listed(path) {
 			tracked = append(tracked, path)
 		}
 	}
@@ -142,15 +264,19 @@ func (l *Loader) trackAll(paths []string) ([]domain.KubeconfigFile, error) {
 		return nil, err
 	}
 
-	files := make([]domain.KubeconfigFile, 0, len(paths))
-	for _, path := range paths {
-		files = append(files, l.describe(path, true))
-	}
+	files := slices.DeleteFunc(l.Files(), func(file domain.KubeconfigFile) bool {
+		return !slices.ContainsFunc(paths, func(path string) bool { return sameFile(path, file.Path) })
+	})
 	return files, nil
 }
 
-func (l *Loader) describe(path string, removable bool) domain.KubeconfigFile {
-	file := domain.KubeconfigFile{Path: path, Removable: removable}
+func (l *Loader) describe(path string, clusters []string, removable bool) domain.KubeconfigFile {
+	file := domain.KubeconfigFile{
+		Path:      path,
+		Clusters:  append([]string{}, clusters...),
+		Removable: removable,
+		Imported:  removable && l.imported(path),
+	}
 
 	config, err := clientcmd.LoadFromFile(path)
 	if err != nil {
@@ -189,7 +315,8 @@ func load(config *api.Config, err error) (*api.Config, error) {
 }
 
 func expand(path string) (string, error) {
-	path = strings.TrimSpace(path)
+	// Windows' "Copy as path" wraps the path in quotes.
+	path = strings.TrimSpace(strings.Trim(strings.TrimSpace(path), `"'`))
 	if path == "" {
 		return "", errors.New("no path given")
 	}

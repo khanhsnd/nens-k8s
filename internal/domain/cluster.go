@@ -13,6 +13,7 @@ type Cluster struct {
 	ID        string       `json:"id"`
 	Name      string       `json:"name"`
 	Context   string       `json:"context"`
+	Source    string       `json:"source"`
 	Server    string       `json:"server"`
 	User      string       `json:"user"`
 	Namespace string       `json:"namespace"`

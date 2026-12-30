@@ -7,7 +7,8 @@ The cluster tree, switching between contexts, and what a rename is.
 `ClusterAPI.Rename(id, name)` stores `clusterNames[context] = name` in `settings.json`, and
 `kubeconfig.Loader.Clusters()` lays that over the context name when it builds each
 `Cluster`. Rewriting the context name inside the kubeconfig file was the obvious
-alternative and is wrong: `Cluster.ID == Context` is the identity every tab, subscription
+alternative and is wrong: `Cluster.ID` (the context name, or `context (file)` when another
+file has it; see `kubeconfig.md`) is the identity every tab, subscription
 and informer is keyed by, other tools read the same files, and a file Nens merely points at
 is not ours to rewrite. An empty name drops the alias, so the context name comes back.
 
@@ -187,3 +188,15 @@ when some row in that menu can be ticked, so the tab bar's menu looks exactly as
 
 `PHASE` moved to `features/clusters/cluster.phase.ts` so the tree row and the hotbar tile cannot
 disagree about what a phase looks like.
+
+### The cluster is named wherever an action lands
+
+The top bar said only "Pods", and a dock tab only its pod, while a shell outlives the cluster
+switch above it: typing into yesterday's prod shell while reading dev was one click away. So
+the top bar leads with the cluster and its color, every dock tab carries the cluster's tile
+and name, and a strip appears over the panel when its cluster is not the one being viewed.
+
+Production is read from the display name (`cluster.model.ts`: `prod`, `prd`, `production` as a
+word) and is always red there, whatever color the tile has. It is a heuristic, and renaming the
+cluster is the way to correct it in either direction. `nonprod` is one word and does not match;
+`non-prod` does, which errs on the loud side.

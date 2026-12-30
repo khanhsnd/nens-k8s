@@ -44,3 +44,17 @@ middle-button action is autoscroll, and the drag ball it opens eats the release.
 
 The menu's Close to the left/right keep the tab they were opened on and re-activate it only if the
 active tab was among the closed ones — closing tabs the user is not looking at must not move them.
+
+### An icon-only button is an `IconButton`
+
+`shared/ui/IconButton.tsx` requires a `label` and uses it twice: for the tooltip and for
+`aria-label`. Native `title` waits about a second, never shows on keyboard focus, and was missing
+from several buttons with nobody noticing, because nothing asked for it.
+
+The top bar's Refresh button was removed rather than labelled: it had no handler, and informers
+already keep every table current.
+
+### `Dialog` keeps the keyboard
+
+It is a `role="dialog"` that takes focus, wraps Tab inside itself and gives focus back when it
+closes. A confirmation of something destructive focuses the way out, never the deletion.

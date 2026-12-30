@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 
@@ -27,50 +29,99 @@ func NewLoader(settings domain.SettingsStore) *Loader {
 	return &Loader{settings: settings}
 }
 
-func (l *Loader) rules() *clientcmd.ClientConfigLoadingRules {
-	rules := clientcmd.NewDefaultClientConfigLoadingRules()
-	rules.Precedence = append(rules.Precedence, l.settings.Kubeconfigs()...)
-	return rules
+// sources is rebuilt per call, so a file added or edited shows up on the next one.
+func (l *Loader) sources() []*source {
+	sources := []*source{open(clientcmd.NewDefaultClientConfigLoadingRules())}
+	for _, path := range l.settings.Kubeconfigs() {
+		sources = append(sources, openFile(path))
+	}
+	return sources
 }
 
+// claims are the remembered owners of each id, less those whose file is gone from
+// the list. A listed file that cannot be read keeps its ids.
+func (l *Loader) claims() map[string]string {
+	listed := append(clientcmd.NewDefaultClientConfigLoadingRules().Precedence, l.settings.Kubeconfigs()...)
+
+	claims := l.settings.ClusterSources()
+	maps.DeleteFunc(claims, func(_ string, path string) bool { return !slices.Contains(listed, path) })
+	if claims == nil {
+		claims = make(map[string]string)
+	}
+	return claims
+}
+
+func (l *Loader) entries() []entry {
+	return slices.DeleteFunc(catalogue(l.sources(), l.claims()), func(item entry) bool { return item.twin })
+}
+
+func (l *Loader) find(id string) (entry, error) {
+	for _, item := range l.entries() {
+		if item.id == id {
+			return item, nil
+		}
+	}
+	return entry{}, fmt.Errorf("%q is not in any kubeconfig", id)
+}
+
+// Clusters lists what can be read. A file that cannot is reported by Files, where
+// it can also be removed — one bad file must not hide every other cluster.
 func (l *Loader) Clusters() ([]domain.Cluster, error) {
-	cfg, err := l.rules().Load()
-	if err != nil {
-		return nil, err
+	sources := l.sources()
+	for _, from := range sources {
+		if from.err != nil {
+			slog.Warn("kubeconfig skipped", "error", from.err)
+		}
 	}
 
+	claims := l.claims()
 	aliases := l.settings.ClusterNames()
-	clusters := make([]domain.Cluster, 0, len(cfg.Contexts))
-	for name, kctx := range cfg.Contexts {
-		cluster := domain.Cluster{
-			ID:        name,
-			Name:      cmp.Or(aliases[name], name),
-			Context:   name,
-			User:      kctx.AuthInfo,
-			Namespace: kctx.Namespace,
+	clusters := make([]domain.Cluster, 0)
+	for _, item := range catalogue(sources, claims) {
+		if item.twin {
+			continue
+		}
+		claims[item.id] = item.path()
+
+		context := item.source.config.Contexts[item.context]
+		clusters = append(clusters, domain.Cluster{
+			ID:        item.id,
+			Name:      cmp.Or(aliases[item.id], item.id),
+			Context:   item.context,
+			Source:    item.path(),
+			Server:    item.server(),
+			User:      context.AuthInfo,
+			Namespace: cmp.Or(context.Namespace, "default"),
 			Phase:     domain.PhaseDisconnected,
-		}
-		if cluster.Namespace == "" {
-			cluster.Namespace = "default"
-		}
-		if entry, ok := cfg.Clusters[kctx.Cluster]; ok {
-			cluster.Server = entry.Server
-		}
-		clusters = append(clusters, cluster)
+		})
 	}
+	l.remember(claims)
 
 	sort.Slice(clusters, func(i, j int) bool { return clusters[i].Name < clusters[j].Name })
 	return clusters, nil
+}
+
+func (l *Loader) remember(claims map[string]string) {
+	if maps.Equal(claims, l.settings.ClusterSources()) {
+		return
+	}
+	if err := l.settings.SetClusterSources(claims); err != nil {
+		slog.Warn("cluster ids not remembered", "error", err)
+	}
 }
 
 func (l *Loader) Rename(id string, name string) error {
 	return l.settings.SetClusterName(id, strings.TrimSpace(name))
 }
 
-func (l *Loader) RESTConfig(contextName string) (*rest.Config, error) {
-	cfg, err := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(
-		l.rules(),
-		&clientcmd.ConfigOverrides{CurrentContext: contextName},
+func (l *Loader) RESTConfig(id string) (*rest.Config, error) {
+	item, err := l.find(id)
+	if err != nil {
+		return nil, err
+	}
+
+	cfg, err := clientcmd.NewNonInteractiveClientConfig(
+		*item.source.config, item.context, &clientcmd.ConfigOverrides{}, item.source.rules,
 	).ClientConfig()
 	if err != nil {
 		return nil, err
@@ -79,7 +130,7 @@ func (l *Loader) RESTConfig(contextName string) (*rest.Config, error) {
 	cfg.QPS = defaultQPS
 	cfg.Burst = defaultBurst
 	cfg.UserAgent = "nens-k8s"
-	relaxInteractive(cfg, contextName)
+	relaxInteractive(cfg, item.context)
 	return cfg, nil
 }
 
@@ -107,20 +158,18 @@ func relaxInteractive(cfg *rest.Config, contextName string) {
 		"context", contextName, "command", cfg.ExecProvider.Command)
 }
 
-// ExportContext writes a kubeconfig holding only contextName, selected as the
-// current context. Minified rather than copied whole: a shell opened for one
+// ExportContext writes a kubeconfig holding only the cluster's context, selected
+// as the current one. Minified rather than copied whole: a shell opened for one
 // cluster must not be one `kubectl config use-context` away from another, and
 // the user's own files are never rewritten.
-func (l *Loader) ExportContext(contextName string, path string) error {
-	cfg, err := l.rules().Load()
+func (l *Loader) ExportContext(id string, path string) error {
+	item, err := l.find(id)
 	if err != nil {
 		return err
 	}
-	if _, ok := cfg.Contexts[contextName]; !ok {
-		return fmt.Errorf("context %q is not in any kubeconfig", contextName)
-	}
 
-	cfg.CurrentContext = contextName
+	cfg := item.source.config
+	cfg.CurrentContext = item.context
 	if err := clientcmdapi.MinifyConfig(cfg); err != nil {
 		return err
 	}

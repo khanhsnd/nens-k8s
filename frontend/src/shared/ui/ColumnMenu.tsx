@@ -1,6 +1,7 @@
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { MoreHorizontal } from 'lucide-react'
 import type { Column } from './DataGrid'
+import { IconButton } from './IconButton'
 import { MenuCheck } from './MenuCheck'
 
 export function ColumnMenu<T>({
@@ -16,11 +17,13 @@ export function ColumnMenu<T>({
 }) {
   return (
     <Menu.Root>
-      <Menu.Trigger
-        title="Columns"
-        className="grid size-6 place-items-center rounded text-faint transition-colors hover:bg-overlay hover:text-text data-[state=open]:bg-overlay data-[state=open]:text-text"
-      >
-        <MoreHorizontal className="size-4" />
+      <Menu.Trigger asChild>
+        <IconButton
+          label="Choose columns"
+          className="grid size-6 place-items-center rounded text-faint transition-colors hover:bg-overlay hover:text-text data-[state=open]:bg-overlay data-[state=open]:text-text"
+        >
+          <MoreHorizontal className="size-4" />
+        </IconButton>
       </Menu.Trigger>
 
       <Menu.Portal>

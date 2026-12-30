@@ -3,6 +3,7 @@ import { Copy, Eraser, RefreshCw } from 'lucide-react'
 import { useCallback, useState, type ReactNode, type RefObject } from 'react'
 import { copyText, readText } from '@/shared/lib/clipboard'
 import { ContextMenu } from '@/shared/ui/ContextMenu'
+import { IconButton } from '@/shared/ui/IconButton'
 import type { ExecSession } from './terminal.store'
 
 export function Choice({
@@ -42,13 +43,13 @@ function Action({
   onClick: () => void
 }) {
   return (
-    <button
-      title={title}
+    <IconButton
+      label={title}
       onClick={onClick}
       className="grid size-6 shrink-0 place-items-center rounded text-muted transition-colors hover:bg-raised hover:text-text"
     >
       <Icon className="size-3.5" />
-    </button>
+    </IconButton>
   )
 }
 

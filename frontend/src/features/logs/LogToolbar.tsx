@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import type { ContainerTarget } from '@/features/containers/container.types'
 import { cn } from '@/shared/lib/cn'
+import { IconButton } from '@/shared/ui/IconButton'
 import { CAPACITIES } from './log.buffer'
 import type { LogSearch } from './log.types'
 import { TargetPicker } from './TargetPicker'
@@ -88,8 +89,8 @@ function Toggle({
   onClick: () => void
 }) {
   return (
-    <button
-      title={title}
+    <IconButton
+      label={title}
       disabled={disabled}
       onClick={onClick}
       className={cn(
@@ -98,19 +99,19 @@ function Toggle({
       )}
     >
       <Icon className="size-3.5" />
-    </button>
+    </IconButton>
   )
 }
 
 function Action({ icon: Icon, title, onClick }: { icon: LucideIcon; title: string; onClick: () => void }) {
   return (
-    <button
-      title={title}
+    <IconButton
+      label={title}
       onClick={onClick}
       className="grid size-6 shrink-0 place-items-center rounded text-muted transition-colors hover:bg-raised hover:text-text"
     >
       <Icon className="size-3.5" />
-    </button>
+    </IconButton>
   )
 }
 

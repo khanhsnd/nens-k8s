@@ -45,8 +45,16 @@ func (a *KubeconfigAPI) PickFolder() (string, error) {
 	})
 }
 
-func (a *KubeconfigAPI) Add(path string) ([]domain.KubeconfigFile, error) {
-	return a.files.Add(path)
+func (a *KubeconfigAPI) Inspect(path string) (domain.KubeconfigPreview, error) {
+	return a.files.Inspect(path)
+}
+
+func (a *KubeconfigAPI) InspectContent(content string) (domain.KubeconfigPreview, error) {
+	return a.files.InspectContent(content)
+}
+
+func (a *KubeconfigAPI) Add(paths []string) ([]domain.KubeconfigFile, error) {
+	return a.files.Add(paths...)
 }
 
 func (a *KubeconfigAPI) Import(content string) (domain.KubeconfigFile, error) {

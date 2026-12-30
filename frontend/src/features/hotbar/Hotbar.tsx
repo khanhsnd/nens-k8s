@@ -1,10 +1,10 @@
 import { Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { AddClusterDialog } from '@/features/clusters/AddClusterDialog'
 import { PHASE } from '@/features/clusters/cluster.phase'
 import { useClusters } from '@/features/clusters/cluster.store'
 import type { Cluster } from '@/features/clusters/cluster.types'
 import { ClusterSettingsDialog } from '@/features/clusters/ClusterSettingsDialog'
+import { useKubeconfigs } from '@/features/clusters/kubeconfig.store'
 import { cn } from '@/shared/lib/cn'
 import { Dot } from '@/shared/ui/Badge'
 import { ContextMenu, type MenuAction } from '@/shared/ui/ContextMenu'
@@ -147,7 +147,7 @@ export function Hotbar() {
   const [menu, setMenu] = useState<{ spot: Spot; actions: MenuAction[] } | null>(null)
   const [dragging, setDragging] = useState<string | null>(null)
   const [settings, setSettings] = useState<Cluster | null>(null)
-  const [adding, setAdding] = useState(false)
+  const openAdd = useKubeconfigs((s) => s.openAdd)
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -185,9 +185,9 @@ export function Hotbar() {
   const addActions = (): MenuAction[] => [
     ...unpinned.map((cluster) => ({ label: `Pin ${cluster.name}`, onSelect: () => pin(cluster.id) })),
     {
-      label: 'Add kubeconfig…',
+      label: 'Add clusters…',
       separated: unpinned.length > 0,
-      onSelect: () => setAdding(true),
+      onSelect: () => openAdd(),
     },
   ]
 
@@ -215,9 +215,9 @@ export function Hotbar() {
         />
       ))}
 
-      <Tooltip label="Pin a cluster or add a kubeconfig" side="right">
+      <Tooltip label="Pin or add a cluster" side="right">
         <button
-          aria-label="Pin a cluster or add a kubeconfig"
+          aria-label="Pin or add a cluster"
           onClick={(event) => {
             const box = event.currentTarget.getBoundingClientRect()
             setMenu({ spot: { x: box.right + 6, y: box.top }, actions: addActions() })
@@ -230,7 +230,6 @@ export function Hotbar() {
 
       {menu && <ContextMenu at={menu.spot} actions={menu.actions} onClose={() => setMenu(null)} />}
       {settings && <ClusterSettingsDialog cluster={settings} onClose={() => setSettings(null)} />}
-      <AddClusterDialog open={adding} onClose={() => setAdding(false)} />
     </nav>
   )
 }

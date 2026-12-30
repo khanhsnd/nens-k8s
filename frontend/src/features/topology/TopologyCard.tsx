@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { cn } from '@/shared/lib/cn'
+import { IconButton } from '@/shared/ui/IconButton'
 import { Dot, FILLS, TINTS, TONES } from '@/shared/ui/Badge'
 import { NODE_HEIGHT, NODE_WIDTH, type Placed } from './topology.types'
 
@@ -86,8 +87,8 @@ export function TopologyCard({
       </div>
 
       {node.expandable && (
-        <button
-          title={expanded ? 'Fold the pods back in' : `Show the ${node.pods} pods`}
+        <IconButton
+          label={expanded ? 'Fold the pods back in' : `Show the ${node.pods} pods`}
           onClick={(event) => {
             event.stopPropagation()
             onExpand()
@@ -96,7 +97,7 @@ export function TopologyCard({
         >
           {node.pods}
           <Chevron className="size-3.5" />
-        </button>
+        </IconButton>
       )}
     </div>
   )

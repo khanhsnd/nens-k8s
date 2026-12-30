@@ -127,7 +127,9 @@ function Warnings({ warnings }: { warnings: Warning[] }) {
     <ul className="divide-y divide-line">
       {warnings.map((warning) => (
         <li key={warning.uid} className="flex items-center gap-3 py-1.5 text-sm">
-          <Pill tone="warn">{warning.reason}</Pill>
+          <span className="flex w-40 shrink-0">
+            <Pill tone="warn">{warning.reason}</Pill>
+          </span>
           <span className="w-52 shrink-0 truncate font-mono text-xs text-faint" title={warning.object}>
             {warning.object || '—'}
           </span>

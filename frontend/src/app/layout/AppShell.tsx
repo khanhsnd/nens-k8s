@@ -23,6 +23,8 @@ import type { Kind } from '@/features/resources/kinds'
 import { sliceKey, subscribeResourceEvents, useResources } from '@/features/resources/resource.store'
 import { ResourceView } from '@/features/resources/ResourceView'
 import { TabBar } from '@/features/tabs/TabBar'
+import { FirstRun } from '@/features/clusters/FirstRun'
+import { KubeconfigDialogs } from '@/features/clusters/KubeconfigDialogs'
 import { subscribeExecEvents } from '@/features/terminal/terminal.store'
 import { activeTab, useTabs } from '@/features/tabs/tab.store'
 import { TOPOLOGY_KINDS } from '@/features/topology/topology.model'
@@ -46,6 +48,7 @@ export function AppShell() {
   const load = useClusters((s) => s.load)
   const clusters = useClusters((s) => s.clusters)
   const clusterId = useClusters((s) => s.activeId)
+  const empty = useClusters((s) => s.ready && !s.error && s.clusters.length === 0)
   const phase = useClusters((s) => activeCluster(s)?.phase ?? null)
   const tabs = useTabs((s) => s.tabs)
   const tab = useTabs(activeTab)
@@ -121,6 +124,7 @@ export function AppShell() {
   )
 
   function content() {
+    if (empty) return <FirstRun />
     if (!tab) return <Placeholder label="No open tab — pick a resource from the sidebar" />
     if (tab.leafId === 'portforward') return <PortForwardView />
     if (tab.leafId === 'overview') {
@@ -184,6 +188,7 @@ export function AppShell() {
       <Dock />
       <StatusBar />
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      <KubeconfigDialogs />
       <DiscardGuard />
       <Toasts />
     </div>

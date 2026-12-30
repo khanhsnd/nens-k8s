@@ -3,13 +3,13 @@ import type { Cluster } from '@/features/clusters/cluster.types'
 export type HotbarColor = 'accent' | 'info' | 'ok' | 'warn' | 'danger' | 'neutral'
 
 /** Every class is spelled out whole, so Tailwind can see it. */
-export const COLORS: Record<HotbarColor, { label: string; tile: string }> = {
-  accent: { label: 'Blue', tile: 'bg-accent text-base' },
-  info: { label: 'Indigo', tile: 'bg-info text-base' },
-  ok: { label: 'Green', tile: 'bg-ok text-base' },
-  warn: { label: 'Amber', tile: 'bg-warn text-base' },
-  danger: { label: 'Red', tile: 'bg-danger text-base' },
-  neutral: { label: 'Gray', tile: 'bg-overlay text-muted border border-line-strong' },
+export const COLORS: Record<HotbarColor, { label: string; tile: string; fill: string }> = {
+  accent: { label: 'Blue', tile: 'bg-accent text-base', fill: 'bg-accent' },
+  info: { label: 'Indigo', tile: 'bg-info text-base', fill: 'bg-info' },
+  ok: { label: 'Green', tile: 'bg-ok text-base', fill: 'bg-ok' },
+  warn: { label: 'Amber', tile: 'bg-warn text-base', fill: 'bg-warn' },
+  danger: { label: 'Red', tile: 'bg-danger text-base', fill: 'bg-danger' },
+  neutral: { label: 'Gray', tile: 'bg-overlay text-muted border border-line-strong', fill: 'bg-faint' },
 }
 
 /** Red is left out of the automatic colors: it should mean what the user meant by it. */
@@ -48,7 +48,7 @@ export class HotbarBadge {
   private static words(name: string): string[] {
     const arn = /^arn:aws:eks:[^/]*\/(.+)$/.exec(name)
     const plain = arn ? arn[1] : name
-    return plain.split(/[-_.:/@\s]+/).filter((word) => /[a-z0-9]/i.test(word))
+    return plain.split(/[-_.:/@()\s]+/).filter((word) => /[a-z0-9]/i.test(word))
   }
 
   /** Stable across launches, so a cluster keeps its color without storing one. */

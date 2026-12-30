@@ -1,5 +1,5 @@
 import { Moon, Sun } from 'lucide-react'
-import { Tooltip } from '@/shared/ui/Tooltip'
+import { IconButton } from '@/shared/ui/IconButton'
 import { useTheme } from './theme.store'
 
 export function ThemeToggle() {
@@ -8,13 +8,12 @@ export function ThemeToggle() {
   const Icon = theme === 'dark' ? Sun : Moon
 
   return (
-    <Tooltip label={theme === 'dark' ? 'Light theme' : 'Dark theme'} side="bottom">
-      <button
-        onClick={toggle}
-        className="grid size-8 place-items-center rounded-md text-muted transition-colors hover:bg-raised hover:text-text"
-      >
-        <Icon className="size-4" />
-      </button>
-    </Tooltip>
+    <IconButton
+      label={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+      onClick={toggle}
+      className="grid size-8 place-items-center rounded-md text-muted transition-colors hover:bg-raised hover:text-text"
+    >
+      <Icon className="size-4" />
+    </IconButton>
   )
 }

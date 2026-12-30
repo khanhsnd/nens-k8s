@@ -1,9 +1,11 @@
-import { Plus } from 'lucide-react'
-import { useState } from 'react'
-import { AddClusterDialog } from '@/features/clusters/AddClusterDialog'
+import { Plus, TriangleAlert } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useClusters } from '@/features/clusters/cluster.store'
 import { ClusterNode } from '@/features/clusters/ClusterNode'
+import { useKubeconfigs } from '@/features/clusters/kubeconfig.store'
 import { NavTree } from '@/features/navigation/NavTree'
+import { ErrorText } from '@/shared/ui/ErrorText'
+import { IconButton } from '@/shared/ui/IconButton'
 import { usePanelSize } from '@/shared/ui/panel.size'
 import { Resizer } from '@/shared/ui/Resizer'
 
@@ -11,7 +13,11 @@ export function Sidebar() {
   const [width, setWidth] = usePanelSize('sidebar', { initial: 264, min: 220, max: 480 })
   const clusters = useClusters((s) => s.clusters)
   const [query, setQuery] = useState('')
-  const [adding, setAdding] = useState(false)
+  const error = useClusters((s) => s.error)
+  const broken = useKubeconfigs((s) => s.files.filter((file) => file.error).length)
+  const { load, openAdd, openSources } = useKubeconfigs.getState()
+
+  useEffect(() => void load(), [load])
 
   return (
     <aside
@@ -22,14 +28,13 @@ export function Sidebar() {
         <span className="flex-1 truncate pl-1 text-2xs font-semibold uppercase tracking-wider text-faint">
           Clusters
         </span>
-        <button
-          onClick={() => setAdding(true)}
-          title="Add kubeconfig"
-          aria-label="Add kubeconfig"
+        <IconButton
+          onClick={() => openAdd()}
+          label="Add clusters"
           className="grid size-6 shrink-0 place-items-center rounded text-faint transition-colors hover:bg-raised hover:text-text"
         >
           <Plus className="size-4" />
-        </button>
+        </IconButton>
       </div>
 
       <div className="px-2 pt-2">
@@ -41,6 +46,17 @@ export function Sidebar() {
         />
       </div>
 
+      {broken > 0 && (
+        <button
+          onClick={openSources}
+          className="mx-2 mt-2 flex items-center gap-2 rounded-md bg-warn/10 px-2.5 py-1.5 text-left text-sm text-warn transition-colors hover:bg-warn/20"
+        >
+          <TriangleAlert className="size-4 shrink-0" />
+          {broken === 1 ? 'One kubeconfig can’t be read' : `${broken} kubeconfigs can’t be read`}
+        </button>
+      )}
+      {error && <ErrorText message={error} className="px-3 pt-2" />}
+
       <div className="flex-1 space-y-0.5 overflow-y-auto p-2">
         {clusters.map((cluster) => (
           <ClusterNode key={cluster.id} cluster={cluster}>
@@ -49,12 +65,11 @@ export function Sidebar() {
         ))}
         {clusters.length === 0 && (
           <p className="px-2 py-6 text-center text-sm text-faint">
-            No kubeconfig contexts found
+            No clusters yet
           </p>
         )}
       </div>
 
-      <AddClusterDialog open={adding} onClose={() => setAdding(false)} />
       <Resizer edge="right" onResize={setWidth} />
     </aside>
   )

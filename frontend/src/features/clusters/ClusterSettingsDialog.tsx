@@ -7,6 +7,7 @@ import type { Cluster } from './cluster.types'
 
 const DETAILS: { label: string; value: (cluster: Cluster) => string }[] = [
   { label: 'Context', value: (cluster) => cluster.context },
+  { label: 'File', value: (cluster) => cluster.source },
   { label: 'Server', value: (cluster) => cluster.server },
   { label: 'User', value: (cluster) => cluster.user },
   { label: 'Namespace', value: (cluster) => cluster.namespace },

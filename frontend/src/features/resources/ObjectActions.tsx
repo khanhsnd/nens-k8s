@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn'
 import { copyText } from '@/shared/lib/clipboard'
 import { Dialog } from '@/shared/ui/Dialog'
 import { ErrorText } from '@/shared/ui/ErrorText'
-import { Tooltip } from '@/shared/ui/Tooltip'
+import { IconButton } from '@/shared/ui/IconButton'
 import type { Kind } from './kinds'
 import { deleteObject, scaleObject } from './object.api'
 import type { K8sObject, ResourceRef } from './resource.types'
@@ -22,17 +22,29 @@ function Action({
   onClick: () => void
 }) {
   return (
-    <Tooltip label={label} side="bottom">
-      <button
-        onClick={onClick}
-        className={cn(
-          'grid size-7 place-items-center rounded-md text-muted transition-colors hover:bg-raised',
-          danger ? 'hover:text-danger' : 'hover:text-text',
-        )}
-      >
-        <Icon className="size-4" />
-      </button>
-    </Tooltip>
+    <IconButton
+      label={label}
+      onClick={onClick}
+      className={cn(
+        'grid size-7 place-items-center rounded-md text-muted transition-colors hover:bg-raised',
+        danger ? 'hover:text-danger' : 'hover:text-text',
+      )}
+    >
+      <Icon className="size-4" />
+    </IconButton>
+  )
+}
+
+/** What people open an object for: named, because an icon for "Shell" is a guess. */
+function Primary({ icon: Icon, label, onClick }: { icon: LucideIcon; label: string; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-line-strong px-2.5 text-sm font-medium text-muted transition-colors hover:bg-raised hover:text-text"
+    >
+      <Icon className="size-3.5" />
+      {label}
+    </button>
   )
 }
 
@@ -163,21 +175,22 @@ export function ObjectActions({
   return (
     <>
       {kind.logs && (
-        <Action icon={ScrollText} label="Logs" onClick={() => openLogsTool(target)} />
+        <Primary icon={ScrollText} label="Logs" onClick={() => openLogsTool(target)} />
       )}
       {kind.shell && (
-        <Action icon={SquareTerminal} label="Shell" onClick={() => openShellTool(target)} />
+        <Primary icon={SquareTerminal} label="Shell" onClick={() => openShellTool(target)} />
       )}
       {kind.nodeShell && (
-        <Action
+        <Primary
           icon={SquareTerminal}
           label="Node shell"
           onClick={() => openNodeShellTool(target)}
         />
       )}
       {typeof replicas === 'number' && (
-        <Action icon={Scaling} label="Scale…" onClick={() => setDialog('scale')} />
+        <Primary icon={Scaling} label="Scale…" onClick={() => setDialog('scale')} />
       )}
+      <span className="ml-auto" />
       <Action icon={Copy} label="Copy name" onClick={() => void copyText(target.name)} />
       <Action icon={Trash2} label="Delete…" danger onClick={() => setDialog('delete')} />
 

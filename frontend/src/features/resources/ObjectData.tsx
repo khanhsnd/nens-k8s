@@ -5,6 +5,7 @@ import { cn } from '@/shared/lib/cn'
 import { bytes } from '@/shared/lib/format'
 import { Pill } from '@/shared/ui/Badge'
 import { ErrorText } from '@/shared/ui/ErrorText'
+import { IconButton } from '@/shared/ui/IconButton'
 import { codecFor, EntryView, type DataEntry, type DataKind } from './data.codec'
 import { useEditorGuard } from './editor.store'
 import { getObject, patchObject } from './object.api'
@@ -78,7 +79,7 @@ function ModeSwitch({ base64, onChange }: { base64: boolean; onChange: (base64: 
   )
 }
 
-function IconButton({
+function RowButton({
   title,
   onClick,
   danger,
@@ -90,8 +91,8 @@ function IconButton({
   children: React.ReactNode
 }) {
   return (
-    <button
-      title={title}
+    <IconButton
+      label={title}
       onClick={onClick}
       className={cn(
         'grid size-6 shrink-0 place-items-center rounded text-faint transition-colors hover:bg-raised',
@@ -99,7 +100,7 @@ function IconButton({
       )}
     >
       {children}
-    </button>
+    </IconButton>
   )
 }
 
@@ -144,19 +145,19 @@ function EntryCard({
 
         {view.switchable && !hidden && <ModeSwitch base64={base64} onChange={setBase64} />}
         {secret && (
-          <IconButton
+          <RowButton
             title={hidden ? 'Reveal this value' : 'Hide this value'}
             onClick={() => setRevealed(hidden)}
           >
             {hidden ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
-          </IconButton>
+          </RowButton>
         )}
-        <IconButton title="Copy the value as shown" onClick={() => void copyText(view.shown)}>
+        <RowButton title="Copy the value as shown" onClick={() => void copyText(view.shown)}>
           <Copy className="size-3.5" />
-        </IconButton>
-        <IconButton title="Remove this key" onClick={onRemove} danger>
+        </RowButton>
+        <RowButton title="Remove this key" onClick={onRemove} danger>
           <Trash2 className="size-3.5" />
-        </IconButton>
+        </RowButton>
       </div>
 
       {hidden ? (

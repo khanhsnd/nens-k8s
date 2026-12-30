@@ -2,6 +2,7 @@ import { FolderOpen, RotateCcw, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { UpdateSection } from '@/features/updates/UpdateSection'
 import { Dialog } from '@/shared/ui/Dialog'
+import { IconButton } from '@/shared/ui/IconButton'
 import { SIZES, useAppearance } from './appearance.store'
 import { configDir, revealPath } from './settings.api'
 
@@ -39,13 +40,13 @@ function FontField({
         className="w-full rounded-md border border-line bg-base py-1.5 pl-2.5 pr-7 text-sm text-text outline-none placeholder:text-faint focus:border-accent/60"
       />
       {value && (
-        <button
-          title="Back to the default"
+        <IconButton
+          label="Back to the default"
           onClick={() => onChange('')}
           className="absolute right-1 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded text-faint transition-colors hover:bg-raised hover:text-text"
         >
           <X className="size-3.5" />
-        </button>
+        </IconButton>
       )}
     </div>
   )

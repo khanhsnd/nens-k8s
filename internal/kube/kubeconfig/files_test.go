@@ -32,6 +32,7 @@ type settings struct {
 	dir   string
 	paths []string
 	names map[string]string
+	owned map[string]string
 }
 
 func (s *settings) Dir() (string, error)  { return s.dir, nil }
@@ -49,6 +50,13 @@ func (s *settings) SetClusterName(id string, name string) error {
 		s.names = make(map[string]string)
 	}
 	s.names[id] = name
+	return nil
+}
+
+func (s *settings) ClusterSources() map[string]string { return maps.Clone(s.owned) }
+
+func (s *settings) SetClusterSources(owned map[string]string) error {
+	s.owned = maps.Clone(owned)
 	return nil
 }
 
