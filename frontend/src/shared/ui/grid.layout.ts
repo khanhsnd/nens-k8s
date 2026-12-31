@@ -2,11 +2,13 @@ import { useMemo } from 'react'
 import { create } from 'zustand'
 import { load, save } from '@/shared/lib/persist'
 import type { Column } from './DataGrid'
+import type { Sort } from './grid.sort'
 
 export type GridLayout = {
   order?: string[]
   hidden?: string[]
   widths?: Record<string, number>
+  sort?: Sort | null
 }
 
 const KEY = 'grid-layouts'
@@ -79,6 +81,8 @@ export function useGridLayout<T>(id: string, columns: Column<T>[]) {
     visible,
     hidden,
     widths,
+    sort: layout?.sort ?? null,
+    sortBy: (sort: Sort | null) => patch(id, { sort }),
     toggle: (key: string) =>
       patch(id, {
         hidden: hidden.has(key)

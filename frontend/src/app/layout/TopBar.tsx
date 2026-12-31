@@ -8,6 +8,7 @@ import { useBadge } from '@/features/hotbar/ClusterTile'
 import { COLORS } from '@/features/hotbar/hotbar.model'
 import { SettingsDialog } from '@/features/settings/SettingsDialog'
 import { activeTab, useTabs } from '@/features/tabs/tab.store'
+import { UpdateButton } from '@/features/updates/UpdateButton'
 import { ThemeToggle } from '@/features/theme/ThemeToggle'
 import { cn } from '@/shared/lib/cn'
 import { IconButton } from '@/shared/ui/IconButton'
@@ -45,10 +46,14 @@ export function TopBar({ onOpenPalette }: { onOpenPalette: () => void }) {
       {cluster && <ClusterCrumb cluster={cluster} />}
       <h1 className="shrink-0 text-lg font-semibold tracking-tight">{tab?.title ?? 'Nens'}</h1>
 
+      <div className="ml-auto flex shrink-0 items-center">
+        <UpdateButton />
+      </div>
+
       <IconButton
         onClick={onOpenPalette}
         label="Jump to resource (Ctrl K)"
-        className="ml-auto grid size-8 shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-raised hover:text-text"
+        className="grid size-8 shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-raised hover:text-text"
       >
         <Search className="size-4" />
       </IconButton>

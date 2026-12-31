@@ -41,10 +41,21 @@ function family(name: string, generic: string, property: string) {
   else style.removeProperty(property)
 }
 
+/** Whether every glyph of a family is as wide as every other, which a terminal needs. */
+function isMonospace(name: string): boolean {
+  const context = document.createElement('canvas').getContext('2d')
+  if (!name || !context) return false
+  context.font = `16px "${name}", serif`
+  return context.measureText('iiiiii').width === context.measureText('MMMMMM').width
+}
+
 function apply(appearance: Appearance) {
   document.documentElement.style.setProperty('--app-font-size', `${appearance.size}px`)
   family(appearance.sans, 'sans-serif', '--font-sans')
-  family(appearance.mono, 'monospace', '--font-mono')
+  // Someone who picked a coding font for the interface expects shells and logs to
+  // have it too; a proportional one would tear a terminal's columns apart.
+  const mono = appearance.mono || (isMonospace(appearance.sans) ? appearance.sans : '')
+  family(mono, 'monospace', '--font-mono')
 }
 
 export const useAppearance = create<AppearanceState>((set, get) => ({

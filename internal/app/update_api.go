@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"log/slog"
 
 	"nens-k8s/internal/domain"
 
@@ -28,16 +27,9 @@ func (a *UpdateAPI) Check() (domain.UpdateStatus, error) {
 }
 
 func (a *UpdateAPI) Install() error {
-	path, err := a.updates.Download(a.ctx)
-	if err != nil {
+	if err := a.updates.Install(a.ctx); err != nil {
 		return err
 	}
-	if err := startInstaller(path); err != nil {
-		slog.Error("installer refused to start", "path", path, "error", err)
-		return err
-	}
-
-	slog.Info("installer started, quitting", "path", path)
 	runtime.Quit(a.ctx)
 	return nil
 }

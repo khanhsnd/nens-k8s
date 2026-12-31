@@ -12,6 +12,7 @@ import (
 	"nens-k8s/internal/health"
 	"nens-k8s/internal/logging"
 	"nens-k8s/internal/shellenv"
+	"nens-k8s/internal/update"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -56,6 +57,9 @@ func main() {
 	slog.Info("nens starting", append([]any{
 		"version", current, "config", dir, "gpu_disabled", gpuOff, "webview_log", webviewLog,
 	}, health.Describe()...)...)
+
+	// What a portable update renamed out of the way could not be deleted while it ran.
+	update.CleanUp()
 
 	// Before anything can dial a cluster: a kubeconfig may name a credential
 	// plugin, and a windowed process cannot see where those are installed.

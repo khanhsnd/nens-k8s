@@ -8,7 +8,7 @@ release.
 | Platform | Asset | What Settings → Updates does |
 | --- | --- | --- |
 | Windows 10/11 x64 | `nens-<version>-windows-x64-setup.exe` | downloads it, checks the hash, runs it, quits |
-| Windows 10/11 x64, portable | `nens-<version>-windows-x64-portable.zip` | opens the release page |
+| Windows 10/11 x64, portable | `nens-<version>-windows-x64-portable.zip` | downloads it, checks the hash, swaps the exe, restarts |
 | macOS 12+ universal | `nens-<version>-macos-universal.zip` | opens the release page |
 | Linux x64 | `nens-<version>-linux-x64.tar.gz` | opens the release page |
 
@@ -260,3 +260,27 @@ wails build -platform darwin/universal
 ```sh
 wails build -platform linux/amd64
 ```
+
+### The portable exe replaces itself, and the check left the API
+
+Two entries above are superseded: the portable build no longer opens the release page, and the
+check no longer runs only from the settings dialog.
+
+**No `api.github.com`.** Anonymous API calls are limited to 60 an hour per IP address, and an
+office behind one NAT shares that. `Feed` now reads the version from where
+`github.com/<repo>/releases/latest` redirects and builds the asset URLs from the tag. A release can
+exist before its builds are attached, so an offer is made only once `checksums.txt` covers this
+platform.
+
+**Each packaging is an `installation`** (`installation.go`): which asset it downloads and how it
+applies it. The NSIS setup is run elevated; the portable exe is swapped; macOS and Linux are
+`manual`. The `portable` build tag still picks, for the reason given above.
+
+**The swap is rename, not overwrite.** Windows will not write over a running exe but lets it be
+renamed: the new exe is unpacked beside it, the running one becomes `.old`, the new one takes its
+name, is started, and the old process quits. Any failure puts the old exe back. `.old` is deleted
+by `CleanUp` at a later start, since it is still running when the new one is launched.
+
+**The button.** A release nobody hears of is not installed, so the check runs at launch and every
+four hours, and the top bar shows **Update to x.y.z** only while there is one. It asks first only
+when a shell or log stream is open, because restarting ends them.

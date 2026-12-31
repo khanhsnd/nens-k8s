@@ -62,6 +62,7 @@ export function useXterm(id: string): {
   const theme = useTheme((state) => state.theme)
   const fontSize = useAppearance((state) => state.size)
   const monoFont = useAppearance((state) => state.mono)
+  const sansFont = useAppearance((state) => state.sans)
 
   const host = useRef<HTMLDivElement>(null)
   const term = useRef<Terminal | null>(null)
@@ -116,7 +117,7 @@ export function useXterm(id: string): {
     terminal.options.fontSize = fontSize
     fitter.current?.fit()
     resizeShell(id, terminal.cols, terminal.rows)
-  }, [id, fontSize, monoFont])
+  }, [id, fontSize, monoFont, sansFont])
 
   return { host, term }
 }

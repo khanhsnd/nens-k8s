@@ -4,14 +4,15 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
+	"path"
 	"runtime"
 	"strings"
 	"time"
@@ -20,7 +21,9 @@ import (
 )
 
 const (
-	releasesURL   = "https://api.github.com/repos/khanhsnd/nens-k8s/releases/latest"
+	// The website, not api.github.com: the API allows 60 anonymous calls an hour per
+	// IP address, which one office behind a NAT spends between them.
+	releasesURL   = "https://github.com/khanhsnd/nens-k8s/releases"
 	checksumsName = "checksums.txt"
 	development   = "dev"
 	requestLimit  = 30 * time.Second
@@ -35,6 +38,7 @@ type Feed struct {
 	client  *http.Client
 	url     string
 	version string
+	install installation
 }
 
 func NewFeed(version string) *Feed {
@@ -42,6 +46,7 @@ func NewFeed(version string) *Feed {
 		client:  &http.Client{Transport: transport()},
 		url:     releasesURL,
 		version: version,
+		install: current(),
 	}
 }
 
@@ -60,86 +65,94 @@ func (f *Feed) Status(ctx context.Context) (domain.UpdateStatus, error) {
 	if err != nil {
 		return domain.UpdateStatus{}, err
 	}
+	// A release can be published before its builds are attached; until the
+	// checksums cover this platform there is nothing to offer.
+	if newer {
+		if _, err := f.checksum(ctx, latest); err != nil {
+			return domain.UpdateStatus{}, fmt.Errorf("release %s is not ready yet: %w", latest.version, err)
+		}
+	}
 
 	slog.Info("checked for updates", "current", f.version, "latest", latest.version, "available", newer)
 	status.Latest = latest.version
 	status.Available = newer
-	status.CanInstall = newer && selfInstalling
+	status.CanInstall = newer && f.install.automatic()
 	status.Page = latest.page
 	status.Upgrade = upgradeCommand()
 	return status, nil
 }
 
-func (f *Feed) Download(ctx context.Context) (string, error) {
+func (f *Feed) Install(ctx context.Context) error {
 	if f.version == development {
-		return "", errDevelopment
+		return errDevelopment
 	}
-	if !selfInstalling {
-		return "", fmt.Errorf("a %s build is replaced from the release page, not from inside the app", runtime.GOOS)
+	if !f.install.automatic() {
+		return fmt.Errorf("a %s build is replaced from the release page, not from inside the app", runtime.GOOS)
 	}
 
 	latest, err := f.latest(ctx)
 	if err != nil {
-		return "", err
+		return err
 	}
 	newer, err := isNewer(f.version, latest.version)
 	if err != nil {
-		return "", err
+		return err
 	}
 	if !newer {
-		return "", fmt.Errorf("%s is already the latest release", f.version)
+		return fmt.Errorf("%s is already the latest release", f.version)
 	}
 
-	path, err := f.save(ctx, latest)
+	file, err := f.save(ctx, latest)
 	if err != nil {
 		slog.Error("update download failed", "version", latest.version, "error", err)
-		return "", err
+		return err
+	}
+	if err := f.install.apply(file); err != nil {
+		slog.Error("update could not be applied", "version", latest.version, "error", err)
+		return err
 	}
 
-	slog.Info("update downloaded", "version", latest.version, "path", path)
-	return path, nil
+	slog.Info("update applied", "version", latest.version)
+	return nil
 }
 
+// latest reads the version off the redirect /releases/latest answers with.
 func (f *Feed) latest(ctx context.Context) (release, error) {
 	ctx, cancel := context.WithTimeout(ctx, requestLimit)
 	defer cancel()
 
-	response, err := f.get(ctx, f.url, "application/vnd.github+json")
+	request, err := http.NewRequestWithContext(ctx, http.MethodHead, f.url+"/latest", nil)
+	if err != nil {
+		return release{}, err
+	}
+	unfollowed := *f.client
+	unfollowed.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	response, err := unfollowed.Do(request)
 	if err != nil {
 		return release{}, fmt.Errorf("read the latest release: %w", err)
 	}
-	defer response.Body.Close()
+	response.Body.Close()
 
-	var published struct {
-		TagName string `json:"tag_name"`
-		HTMLURL string `json:"html_url"`
-		Assets  []struct {
-			Name string `json:"name"`
-			URL  string `json:"browser_download_url"`
-		} `json:"assets"`
+	location, err := response.Location()
+	if err != nil {
+		return release{}, fmt.Errorf("read the latest release: %s", response.Status)
 	}
-	if err := json.NewDecoder(response.Body).Decode(&published); err != nil {
+	tag, err := url.PathUnescape(path.Base(location.Path))
+	if err != nil {
 		return release{}, fmt.Errorf("read the latest release: %w", err)
 	}
-
-	version := strings.TrimPrefix(published.TagName, "v")
+	version := strings.TrimPrefix(tag, "v")
 	if _, ok := parse(version); !ok {
-		return release{}, fmt.Errorf("the latest release is tagged %q, which is not a version", published.TagName)
+		return release{}, fmt.Errorf("the latest release is tagged %q, which is not a version", tag)
 	}
 
-	found := release{version: version, page: published.HTMLURL}
-	for _, asset := range published.Assets {
-		switch asset.Name {
-		case assetName(version):
-			found.installer = asset.URL
-		case checksumsName:
-			found.checksums = asset.URL
-		}
-	}
-	if found.installer == "" || found.checksums == "" {
-		return release{}, fmt.Errorf("release %s has no %s beside its %s", version, checksumsName, assetName(version))
-	}
-	return found, nil
+	download := f.url + "/download/" + tag + "/"
+	return release{
+		version:  version,
+		page:     location.String(),
+		asset:    f.install.asset(version),
+		download: download,
+	}, nil
 }
 
 func (f *Feed) save(ctx context.Context, latest release) (string, error) {
@@ -151,17 +164,17 @@ func (f *Feed) save(ctx context.Context, latest release) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, downloadLimit)
 	defer cancel()
 
-	response, err := f.get(ctx, latest.installer, "")
+	response, err := f.get(ctx, latest.download+latest.asset)
 	if err != nil {
-		return "", fmt.Errorf("download the installer: %w", err)
+		return "", fmt.Errorf("download %s: %w", latest.asset, err)
 	}
 	defer response.Body.Close()
 
-	file, err := os.CreateTemp("", "nens-*-setup.exe")
+	file, err := os.CreateTemp("", "nens-*-"+latest.asset)
 	if err != nil {
 		return "", err
 	}
-	path := file.Name()
+	saved := file.Name()
 
 	sum := sha256.New()
 	_, err = io.Copy(io.MultiWriter(file, sum), response.Body)
@@ -169,21 +182,21 @@ func (f *Feed) save(ctx context.Context, latest release) (string, error) {
 		err = closeErr
 	}
 	if err != nil {
-		_ = os.Remove(path)
-		return "", fmt.Errorf("download the installer: %w", err)
+		_ = os.Remove(saved)
+		return "", fmt.Errorf("download %s: %w", latest.asset, err)
 	}
 	if !strings.EqualFold(hex.EncodeToString(sum.Sum(nil)), want) {
-		_ = os.Remove(path)
-		return "", errors.New("the downloaded installer does not match the published checksum")
+		_ = os.Remove(saved)
+		return "", errors.New("the download does not match the published checksum")
 	}
-	return path, nil
+	return saved, nil
 }
 
 func (f *Feed) checksum(ctx context.Context, latest release) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, requestLimit)
 	defer cancel()
 
-	response, err := f.get(ctx, latest.checksums, "")
+	response, err := f.get(ctx, latest.download+checksumsName)
 	if err != nil {
 		return "", fmt.Errorf("download %s: %w", checksumsName, err)
 	}
@@ -194,23 +207,19 @@ func (f *Feed) checksum(ctx context.Context, latest release) (string, error) {
 		return "", err
 	}
 
-	name := assetName(latest.version)
 	for line := range strings.SplitSeq(string(raw), "\n") {
 		fields := strings.Fields(line)
-		if len(fields) == 2 && strings.TrimPrefix(fields[1], "*") == name && len(fields[0]) == hex.EncodedLen(sha256.Size) {
+		if len(fields) == 2 && strings.TrimPrefix(fields[1], "*") == latest.asset && len(fields[0]) == hex.EncodedLen(sha256.Size) {
 			return fields[0], nil
 		}
 	}
-	return "", fmt.Errorf("%s does not cover %s", checksumsName, name)
+	return "", fmt.Errorf("%s does not cover %s", checksumsName, latest.asset)
 }
 
-func (f *Feed) get(ctx context.Context, url string, accept string) (*http.Response, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+func (f *Feed) get(ctx context.Context, address string) (*http.Response, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return nil, err
-	}
-	if accept != "" {
-		request.Header.Set("Accept", accept)
 	}
 
 	response, err := f.client.Do(request)
@@ -238,17 +247,11 @@ func transport() *http.Transport {
 }
 
 type release struct {
-	version   string
-	page      string
-	installer string
-	checksums string
+	version  string
+	page     string
+	asset    string
+	download string
 }
-
-// Only the Windows build replaces itself: it ships an NSIS installer that owns
-// the running exe. A macOS app bundle and a Linux archive were put wherever
-// their reader chose, so the release page is the honest answer there — and so is
-// the portable Windows zip, which no installer owns either.
-const selfInstalling = runtime.GOOS == "windows" && !portable
 
 // The Cask the release workflow writes is the one packaged install path Nens has,
 // so macOS can hand over a command to copy instead of a paragraph about unzipping.
@@ -259,17 +262,6 @@ func upgradeCommand() string {
 		return "brew upgrade --cask nens"
 	}
 	return ""
-}
-
-func assetName(version string) string {
-	switch runtime.GOOS {
-	case "windows":
-		return "nens-" + version + "-windows-x64-setup.exe"
-	case "darwin":
-		return "nens-" + version + "-macos-universal.zip"
-	default:
-		return "nens-" + version + "-linux-x64.tar.gz"
-	}
 }
 
 func isNewer(current string, latest string) (bool, error) {

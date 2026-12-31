@@ -3,7 +3,7 @@ export type UpdateStatus = {
   current: string
   latest: string
   available: boolean
-  /** Only the Windows build replaces itself; elsewhere the release page is the answer. */
+  /** Only the Windows builds replace themselves; elsewhere the release page is the answer. */
   canInstall: boolean
   page: string
   /** The platform's one-line upgrade command, empty where there is none. */

@@ -1,9 +1,10 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { MoreHorizontal } from 'lucide-react'
+import { ArrowDown, ArrowUp, MoreHorizontal } from 'lucide-react'
 import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -13,6 +14,7 @@ import { cn } from '@/shared/lib/cn'
 import { ColumnMenu } from './ColumnMenu'
 import { useGridLayout } from './grid.layout'
 import { useGridSelection, type Rect } from './grid.selection'
+import { nextSort, sortRows } from './grid.sort'
 import { IconButton } from './IconButton'
 
 export type Column<T> = {
@@ -21,6 +23,8 @@ export type Column<T> = {
   min: number
   grow: number
   text: (row: T) => string
+  /** For a column whose text does not order: ages, sizes, counts. */
+  sortValue?: (row: T) => number | undefined
   cell?: (row: T) => ReactNode
   header?: ReactNode
   fixed?: boolean
@@ -83,7 +87,7 @@ export type GridPicks = {
 
 export function DataGrid<T>({
   layoutId,
-  rows,
+  rows: unsorted,
   columns,
   rowKey,
   activeKey,
@@ -113,6 +117,12 @@ export function DataGrid<T>({
   const [dropTarget, setDropTarget] = useState<string | null>(null)
 
   const visible = layout.visible
+  const rows = useMemo(
+    () => sortRows(unsorted, columns, layout.sort),
+    [unsorted, columns, layout.sort],
+  )
+  // A press that travelled was a reorder, and must not also sort.
+  const dragged = useRef(false)
   const widthOf = (column: Column<T>) =>
     resizing?.key === column.key ? resizing.width : layout.widths[column.key]
   const trackOf = (column: Column<T>) => {
@@ -156,6 +166,7 @@ export function DataGrid<T>({
     if (event.button !== 0) return
 
     const start = event.clientX
+    dragged.current = false
     const targetAt = (at: PointerEvent) => {
       if (Math.abs(at.clientX - start) < REORDER_THRESHOLD) return null
       const target = document
@@ -164,7 +175,10 @@ export function DataGrid<T>({
       return target && target !== column.key ? target : null
     }
 
-    const onMove = (move: PointerEvent) => setDropTarget(targetAt(move))
+    const onMove = (move: PointerEvent) => {
+      if (Math.abs(move.clientX - start) >= REORDER_THRESHOLD) dragged.current = true
+      setDropTarget(targetAt(move))
+    }
     const onUp = (up: PointerEvent) => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
@@ -328,14 +342,23 @@ export function DataGrid<T>({
                 )}
               >
                 <button
-                  title={column.label}
+                  title={`${column.label} — click to sort, Shift+click to select the column`}
                   onPointerDown={(event) => {
-                    selectColumn(c, event.shiftKey)
+                    if (event.shiftKey) selectColumn(c, false)
                     startReorder(column, event)
                   }}
-                  className="min-w-0 flex-1 cursor-grab truncate px-3 py-2 text-left text-xs font-medium uppercase tracking-wide active:cursor-grabbing"
+                  onClick={(event) => {
+                    if (!event.shiftKey && !dragged.current) layout.sortBy(nextSort(layout.sort, column))
+                  }}
+                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-1 px-3 py-2 text-left text-xs font-medium uppercase tracking-wide"
                 >
-                  {column.header ?? column.label}
+                  <span className="truncate">{column.header ?? column.label}</span>
+                  {layout.sort?.key === column.key &&
+                    (layout.sort.dir === 'asc' ? (
+                      <ArrowUp aria-label="ascending" className="size-3 shrink-0 text-accent" />
+                    ) : (
+                      <ArrowDown aria-label="descending" className="size-3 shrink-0 text-accent" />
+                    ))}
                 </button>
 
                 <div

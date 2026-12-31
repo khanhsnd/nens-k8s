@@ -137,3 +137,13 @@ that restarted once a week ago would then stay yellow forever.
 They read `K8sObject.metrics`, which nothing populates until phase 7 wires `metrics.k8s.io`, so they
 ship hidden by default and render `—` when ticked. Shipping them visible would put two dead columns
 in front of every user; leaving them out would mean re-doing the column spec in phase 7.
+
+### A header click sorts; column selection moved to Shift+click
+
+The click used to select the whole column, and people expect it to order the table. Selecting a
+column for copying is still there with Shift. A drag that reorders columns must not also sort, so
+the reorder marks itself once it passes its threshold.
+
+Sorting is the grid's own (`grid.sort.ts`), saved with the column layout, and applies to every
+table. The third click removes it and the view's own order returns. Rows with no value stay at the
+bottom in both directions. A table sorted by CPU or memory reorders as each metrics sample lands.

@@ -4,11 +4,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -18,37 +16,35 @@ const installer = "nens installer bytes"
 type published struct {
 	tag    string
 	assets map[string]string
-	hidden bool
 }
 
+// feed serves a release the way github.com does, to a copy that installs with the
+// setup asset whatever the test is running on.
 func feed(t *testing.T, version string, release published) *Feed {
 	t.Helper()
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if name, ok := strings.CutPrefix(r.URL.Path, "/download/"); ok {
-			_, _ = w.Write([]byte(release.assets[name]))
+		if r.URL.Path == "/releases/latest" {
+			http.Redirect(w, r, "/releases/tag/"+release.tag, http.StatusFound)
 			return
 		}
-
-		body := map[string]any{"tag_name": release.tag, "html_url": "https://example.test/release"}
-		assets := make([]map[string]string, 0, len(release.assets))
-		for name := range release.assets {
-			assets = append(assets, map[string]string{
-				"name":                 name,
-				"browser_download_url": "http://" + r.Host + "/download/" + name,
-			})
+		name, ok := strings.CutPrefix(r.URL.Path, "/releases/download/"+release.tag+"/")
+		body, found := release.assets[name]
+		if !ok || !found {
+			http.NotFound(w, r)
+			return
 		}
-		if !release.hidden {
-			body["assets"] = assets
-		}
-		_ = json.NewEncoder(w).Encode(body)
+		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(server.Close)
 
 	source := NewFeed(version)
-	source.url = server.URL + "/releases/latest"
+	source.url = server.URL + "/releases"
+	source.install = setupInstaller{launch: func(string) error { return nil }}
 	return source
 }
+
+func assetName(version string) string { return setupInstaller{}.asset(version) }
 
 func checksums(t *testing.T, version string, body string) string {
 	t.Helper()
@@ -78,7 +74,7 @@ func TestStatusSeesANewerRelease(t *testing.T) {
 	if !status.Available || status.Latest != "0.2.0" || status.Current != "0.1.0" {
 		t.Fatalf("status = %+v", status)
 	}
-	if status.Page != "https://example.test/release" {
+	if !strings.HasSuffix(status.Page, "/releases/tag/v0.2.0") {
 		t.Errorf("page = %q", status.Page)
 	}
 	// The command is this platform's or it is nothing — the view prints whatever
@@ -111,7 +107,7 @@ func TestADevelopmentBuildNeverAsksTheNetwork(t *testing.T) {
 		t.Errorf("status = %+v, want a development build", status)
 	}
 
-	if _, err := source.Download(context.Background()); err == nil {
+	if err := source.Install(context.Background()); err == nil {
 		t.Error("a development build should refuse to install a release over itself")
 	}
 }
@@ -120,7 +116,7 @@ func TestStatusRejectsAReleaseItCannotUse(t *testing.T) {
 	tests := map[string]published{
 		"tag is not a version": {tag: "nightly", assets: publish(t, "0.2.0").assets},
 		"no installer":         {tag: "v0.2.0", assets: map[string]string{checksumsName: "whatever"}},
-		"no checksums":         {tag: "v0.2.0", hidden: true},
+		"no checksums":         {tag: "v0.2.0"},
 	}
 
 	for name, broken := range tests {
@@ -132,72 +128,64 @@ func TestStatusRejectsAReleaseItCannotUse(t *testing.T) {
 	}
 }
 
-func TestOnlyTheWindowsBuildInstallsItself(t *testing.T) {
-	source := feed(t, "0.1.0", publish(t, "0.2.0"))
+func TestAManualCopyIsToldButNotReplaced(t *testing.T) {
+	release := publish(t, "0.2.0")
+	source := feed(t, "0.1.0", release)
+	source.install = manual{suffix: "-windows-x64-setup.exe"}
 
 	status, err := source.Status(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !status.Available {
-		t.Fatalf("status = %+v, want the newer release", status)
+	if !status.Available || status.CanInstall {
+		t.Fatalf("status = %+v, want an offer it cannot install", status)
 	}
-	if status.CanInstall != selfInstalling {
-		t.Errorf("canInstall = %t on %s", status.CanInstall, runtime.GOOS)
-	}
-
-	if !selfInstalling {
-		if _, err := source.Download(context.Background()); err == nil {
-			t.Error("Download should refuse on a platform Nens cannot replace in place")
-		}
+	if err := source.Install(context.Background()); err == nil {
+		t.Error("Install should refuse a copy Nens cannot replace")
 	}
 }
 
-func TestDownloadKeepsWhatMatchesTheChecksum(t *testing.T) {
-	if !selfInstalling {
-		t.Skip("only the Windows build downloads an installer")
-	}
+// launching records what the installer would have been run with.
+func launching(source *Feed) *string {
+	var got string
+	source.install = setupInstaller{launch: func(path string) error {
+		raw, err := os.ReadFile(path)
+		got = string(raw)
+		_ = os.Remove(path)
+		return err
+	}}
+	return &got
+}
 
-	path, err := feed(t, "0.1.0", publish(t, "0.2.0")).Download(context.Background())
-	if err != nil {
+func TestInstallRunsWhatMatchesTheChecksum(t *testing.T) {
+	source := feed(t, "0.1.0", publish(t, "0.2.0"))
+	got := launching(source)
+
+	if err := source.Install(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = os.Remove(path) })
-
-	saved, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(saved) != installer {
-		t.Errorf("installer = %q, want the published bytes", saved)
+	if *got != installer {
+		t.Errorf("installer = %q, want the published bytes", *got)
 	}
 }
 
-func TestDownloadRefusesWhatDoesNotMatchTheChecksum(t *testing.T) {
-	if !selfInstalling {
-		t.Skip("only the Windows build downloads an installer")
-	}
-
+func TestInstallRefusesWhatDoesNotMatchTheChecksum(t *testing.T) {
 	tampered := publish(t, "0.2.0")
 	tampered.assets[assetName("0.2.0")] = "something else entirely"
+	source := feed(t, "0.1.0", tampered)
+	got := launching(source)
 
-	path, err := feed(t, "0.1.0", tampered).Download(context.Background())
-	if err == nil {
-		_ = os.Remove(path)
+	if err := source.Install(context.Background()); err == nil {
 		t.Fatal("a mismatched installer should be refused")
 	}
-	if path != "" {
-		t.Errorf("path = %q, want nothing left behind", path)
+	if *got != "" {
+		t.Errorf("ran %q", *got)
 	}
 }
 
-func TestDownloadRefusesWhenThereIsNothingNewer(t *testing.T) {
-	if !selfInstalling {
-		t.Skip("only the Windows build downloads an installer")
-	}
-
-	if _, err := feed(t, "0.2.0", publish(t, "0.2.0")).Download(context.Background()); err == nil {
-		t.Error("Download should refuse to reinstall the running version")
+func TestInstallRefusesWhenThereIsNothingNewer(t *testing.T) {
+	if err := feed(t, "0.2.0", publish(t, "0.2.0")).Install(context.Background()); err == nil {
+		t.Error("Install should refuse to reinstall the running version")
 	}
 }
 

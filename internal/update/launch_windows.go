@@ -1,8 +1,10 @@
-package app
+package update
 
 import "golang.org/x/sys/windows"
 
-func startInstaller(path string) error {
+// launchElevated goes through the shell: the NSIS manifest asks for
+// administrator, and CreateProcess refuses such a program instead of prompting.
+func launchElevated(path string) error {
 	verb, err := windows.UTF16PtrFromString("runas")
 	if err != nil {
 		return err

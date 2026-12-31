@@ -15,8 +15,10 @@ type UpdateStatus struct {
 }
 
 // Updater answers where this copy of Nens stands against the published releases,
-// and hands back the path of a verified installer to run.
+// and replaces it with the newest one.
 type Updater interface {
 	Status(ctx context.Context) (UpdateStatus, error)
-	Download(ctx context.Context) (string, error)
+	// Install downloads, verifies and applies the newest release. The running
+	// process has to quit after it returns: its replacement is waiting on it.
+	Install(ctx context.Context) error
 }

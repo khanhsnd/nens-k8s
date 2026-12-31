@@ -120,6 +120,7 @@ export const POD_COLUMNS: ResourceColumn[] = [
     label: 'Restarts',
     min: 100,
     grow: 0.4,
+    sortValue: restarts,
     text: (row) => String(restarts(row)),
     cell: (row) => {
       const count = restarts(row)
@@ -130,21 +131,23 @@ export const POD_COLUMNS: ResourceColumn[] = [
   {
     key: 'cpu',
     label: 'CPU',
-    min: 64,
+    min: 80,
     grow: 0.3,
+    sortValue: (row) => row.metrics?.cpuMilli,
     text: (row) => (row.metrics ? millicores(row.metrics.cpuMilli) : '—'),
   },
   {
     key: 'memory',
     label: 'Memory',
-    min: 76,
+    min: 104,
     grow: 0.3,
+    sortValue: (row) => row.metrics?.memoryBytes,
     text: (row) => (row.metrics ? bytes(row.metrics.memoryBytes) : '—'),
   },
   {
     key: 'containers',
     label: 'Containers',
-    min: 100,
+    min: 120,
     grow: 0.5,
     text: containers,
     cell: (row) => (

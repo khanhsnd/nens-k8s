@@ -25,6 +25,7 @@ function printerColumn(printer: PrinterColumn): ResourceColumn {
     grow: date ? 0.3 : 0.8,
     // kubectl's wide tier: the column exists, it just does not ship ticked.
     hidden: printer.priority > 0,
+    ...(date && { sortValue: (row) => -Date.parse(String(readPath(row, printer.jsonPath))) || undefined }),
     text: (row) => render(readPath(row, printer.jsonPath), printer.type),
   }
 }

@@ -85,7 +85,7 @@ function report(status: UpdateStatus | null, checking: boolean, failed: boolean)
       tint: 'text-accent',
       headline: `Nens ${status.latest} is available — you are running ${status.current}`,
       detail:
-        'Install and restart downloads the installer, verifies its published checksum, then closes Nens so the installer can replace it. Your settings and kubeconfigs are untouched.',
+        'Install and restart downloads the new version, verifies its published checksum, then closes Nens so it can be replaced. Your settings and kubeconfigs are untouched.',
     }
   }
   return {
@@ -195,8 +195,8 @@ export function UpdateSection() {
 
       {installing && (
         <p className="select-text pt-1.5 text-2xs text-faint">
-          Downloading and verifying the installer. Nens closes on its own once it starts — accept the
-          Windows elevation prompt to let it replace this copy.
+          Downloading and verifying the new version. Nens closes on its own — if Windows asks for
+          permission, accept it to let the installer replace this copy.
         </p>
       )}
 

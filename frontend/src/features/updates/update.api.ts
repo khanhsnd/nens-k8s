@@ -1,8 +1,8 @@
 import { Check, Install, OpenRelease } from '@bindings/go/app/UpdateAPI'
-import { useClusters } from '@/features/clusters/cluster.store'
+import { hasBridge } from '@/shared/lib/bridge'
 import type { UpdateStatus } from './update.types'
 
-const offline = () => useClusters.getState().offline
+const offline = () => !hasBridge()
 
 // The browser preview has no bridge and no installed copy to replace, which is
 // exactly what a development build looks like to the backend.

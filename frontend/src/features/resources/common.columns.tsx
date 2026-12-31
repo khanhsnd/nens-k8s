@@ -24,5 +24,8 @@ export const AGE_COLUMN: ResourceColumn = {
   label: 'Age',
   min: 48,
   grow: 0.3,
+  // Ascending age is youngest first; the text ("3d") does not order.
+  sortValue: (row) =>
+    row.metadata.creationTimestamp ? -Date.parse(row.metadata.creationTimestamp) : undefined,
   text: (row) => (row.metadata.creationTimestamp ? age(row.metadata.creationTimestamp) : '—'),
 }

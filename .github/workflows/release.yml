@@ -204,7 +204,7 @@ jobs:
             | Platform | Asset | Updating |
             | --- | --- | --- |
             | Windows 10/11 x64 | `-windows-x64-setup.exe` | Settings → Updates installs it |
-            | Windows 10/11 x64, portable | `-windows-x64-portable.zip` | Settings → Updates opens this page |
+            | Windows 10/11 x64, portable | `-windows-x64-portable.zip` | Settings → Updates replaces the exe |
             | macOS 12+ universal | `-macos-universal.zip` | Settings → Updates opens this page |
             | Linux x64 (WebKit2GTK 4.1) | `-linux-x64.tar.gz` | Settings → Updates opens this page |
 
