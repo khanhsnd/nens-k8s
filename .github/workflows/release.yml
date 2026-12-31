@@ -4,6 +4,13 @@ on:
   push:
     tags:
       - 'v*.*.*'
+  # Run from the Actions tab (or the API) where pushing a tag is not possible: the publish step
+  # creates the tag on the commit that was built.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Tag to release, e.g. v0.2.9
+        required: true
 
 permissions:
   contents: write
@@ -51,7 +58,7 @@ jobs:
       - name: Stamp the version
         shell: pwsh
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.version || github.ref_name }}
         run: |
           $version = $env:TAG.TrimStart('v')
           $config = Get-Content wails.json -Raw | ConvertFrom-Json
@@ -61,7 +68,7 @@ jobs:
       - name: Build the installer
         shell: pwsh
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.version || github.ref_name }}
         run: |
           $version = $env:TAG.TrimStart('v')
           wails build -platform windows/amd64 -nsis -ldflags "-X main.version=$version"
@@ -74,7 +81,7 @@ jobs:
       - name: Build the portable zip
         shell: pwsh
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.version || github.ref_name }}
         run: |
           $version = $env:TAG.TrimStart('v')
           wails build -platform windows/amd64 -tags portable -ldflags "-X main.version=$version"
@@ -113,7 +120,7 @@ jobs:
 
       - name: Stamp the version
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.version || github.ref_name }}
         run: |
           version="${TAG#v}"
           jq --arg version "$version" '.info.productVersion = $version' wails.json > wails.stamped.json
@@ -121,7 +128,7 @@ jobs:
 
       - name: Build the app bundle
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.version || github.ref_name }}
         run: |
           version="${TAG#v}"
           wails build -platform darwin/universal -ldflags "-X main.version=$version"
@@ -158,7 +165,7 @@ jobs:
 
       - name: Stamp the version
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.version || github.ref_name }}
         run: |
           version="${TAG#v}"
           jq --arg version "$version" '.info.productVersion = $version' wails.json > wails.stamped.json
@@ -166,7 +173,7 @@ jobs:
 
       - name: Build the archive
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.version || github.ref_name }}
         run: |
           version="${TAG#v}"
           wails build -platform linux/amd64 -ldflags "-X main.version=$version"
@@ -198,8 +205,9 @@ jobs:
       - name: Publish the release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: Nens ${{ github.ref_name }}
+          tag_name: ${{ inputs.version || github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          name: Nens ${{ inputs.version || github.ref_name }}
           body: |
             | Platform | Asset | Updating |
             | --- | --- | --- |
@@ -233,7 +241,7 @@ jobs:
 
       - name: Write the Cask
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.version || github.ref_name }}
         run: |
           version="${TAG#v}"
           sha256=$(sha256sum "dist/nens-$version-macos-universal.zip" | cut -d ' ' -f 1)
@@ -255,7 +263,7 @@ jobs:
       - name: Commit the Cask
         working-directory: tap
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.version || github.ref_name }}
         run: |
           git config user.name 'nens release bot'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

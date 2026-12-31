@@ -179,6 +179,10 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
+Where a tag cannot be pushed — a Claude Code cloud session may push only its own branch — run the
+**Release** workflow from the Actions tab on `master` with the tag as its `version` input (`v0.2.9`).
+The publish job then creates that tag on the commit it built.
+
 `.github/workflows/release.yml` stamps `wails.json` from the tag on `windows-latest`, `macos-15` and
 `ubuntu-22.04`, builds that platform's asset (Windows builds two: the installer and the portable
 zip), and a fourth job collects them all, writes one
